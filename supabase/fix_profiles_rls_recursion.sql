@@ -1,6 +1,14 @@
 -- =============================================================================
 -- DATABASE PATCH: Fix Profiles SELECT RLS Policy Recursion
 -- =============================================================================
+-- WARNING: This script DROPS ALL policies on public.profiles (see DO loop below)
+-- and recreates only profiles_select and profiles_update.
+-- Re-running it ERASES profiles_insert (added to fix login page reload loops).
+-- If you run this file again, you MUST also re-run:
+--     CREATE POLICY profiles_insert ON public.profiles
+--       FOR INSERT TO authenticated
+--       WITH CHECK (id = auth.uid());
+-- =============================================================================
 -- This patch drops the old profiles SELECT policy and creates a new one
 -- that includes a short-circuit check 'id = auth.uid()'. This allows
 -- authenticated users to read their own profiles without triggering
