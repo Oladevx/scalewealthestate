@@ -80,6 +80,7 @@ import 'package:scalewealthestate/screens/shared/support_screen.dart';
 import 'package:scalewealthestate/screens/auth/forgot_password_screen.dart';
 import 'package:scalewealthestate/screens/admin/audit_logs_screen.dart';
 import 'package:scalewealthestate/screens/admin/meta_leads_settings_screen.dart';
+import 'package:scalewealthestate/screens/admin/lead_sourcing_screen.dart';
 import 'package:scalewealthestate/screens/shared/system_status_screen.dart';
 import 'package:scalewealthestate/screens/shared/changelog_screen.dart';
 
@@ -345,6 +346,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/meta-leads',
         name: 'adminMetaLeads',
         builder: (context, state) => const MetaLeadsSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/admin/lead-sourcing',
+        name: 'adminLeadSourcing',
+        builder: (context, state) => const LeadSourcingScreen(),
       ),
       GoRoute(
         path: '/messaging/bulk',

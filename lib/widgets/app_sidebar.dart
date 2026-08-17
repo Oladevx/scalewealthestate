@@ -51,6 +51,7 @@ class AppSidebar extends ConsumerWidget {
         NavItem(label: 'Campaign Generator', icon: Icons.auto_awesome_outlined, route: '/admin/campaigns/generator'),
         NavItem(label: 'Landing Pages', icon: Icons.web_outlined, route: '/admin/campaigns/performance'),
         NavItem(label: 'Meta Lead Ads', icon: Icons.ads_click_outlined, route: '/admin/meta-leads'),
+        NavItem(label: 'Lead Sourcing', icon: Icons.travel_explore_outlined, route: '/admin/lead-sourcing'),
         NavItem(label: 'Bulk Messaging', icon: Icons.mark_email_unread_outlined, route: '/messaging/bulk'),
         NavItem(label: 'Message Templates', icon: Icons.library_books_outlined, route: '/admin/templates'),
       ],
