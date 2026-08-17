@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/core/constants/app_strings.dart';
+import 'package:scalewealthestate/core/enums/enums.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 
 /// Premium login screen for ScaleWealth.
@@ -34,7 +35,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             _passwordController.text,
           );
 
-      if (!success && mounted) {
+      if (success && mounted) {
+        final profile = ref.read(authProvider).profile;
+        if (profile != null) {
+          switch (profile.role) {
+            case UserRole.admin:
+              context.go('/admin/dashboard');
+              break;
+            case UserRole.manager:
+              context.go('/manager/dashboard');
+              break;
+            case UserRole.marketer:
+              context.go('/marketer/dashboard');
+              break;
+            case UserRole.platformAdmin:
+              context.go('/platform/dashboard');
+              break;
+            case UserRole.partner:
+              context.go('/partner/dashboard');
+              break;
+            case UserRole.buyer:
+              context.go('/buyer/browse');
+              break;
+          }
+        }
+      } else if (!success && mounted) {
         final errorMessage = ref.read(authProvider).errorMessage ?? 'Login failed';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
