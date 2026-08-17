@@ -255,6 +255,8 @@ class _LeadImportScreenState extends ConsumerState<LeadImportScreen> {
     );
   }
 
+  DuplicateStrategy _duplicateStrategy = DuplicateStrategy.skip;
+
   // ── Step 3: Preview Step ──
   Widget _buildPreviewStep() {
     return Column(
@@ -269,9 +271,70 @@ class _LeadImportScreenState extends ConsumerState<LeadImportScreen> {
             _buildStatBadge('$_invalidCount Invalid', AppColors.error),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
+
+        // Duplicate Handling Strategy Selector
+        const Text(
+          'Duplicate Resolution Strategy',
+          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
         Container(
-          constraints: const BoxConstraints(maxHeight: 300),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              RadioListTile<DuplicateStrategy>(
+                dense: true,
+                value: DuplicateStrategy.skip,
+                groupValue: _duplicateStrategy,
+                activeColor: AppColors.accent,
+                title: const Text('Skip Duplicates (Recommended)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text('Only import brand new leads. Ignore contacts already in the database.', style: TextStyle(fontSize: 11)),
+                onChanged: (val) {
+                  if (val != null) setState(() => _duplicateStrategy = val);
+                },
+              ),
+              const Divider(height: 1),
+              RadioListTile<DuplicateStrategy>(
+                dense: true,
+                value: DuplicateStrategy.merge,
+                groupValue: _duplicateStrategy,
+                activeColor: AppColors.accent,
+                title: const Text('Merge & Append Note', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text('Update existing leads with new notes & listing attribution without duplicating contacts.', style: TextStyle(fontSize: 11)),
+                onChanged: (val) {
+                  if (val != null) setState(() => _duplicateStrategy = val);
+                },
+              ),
+              const Divider(height: 1),
+              RadioListTile<DuplicateStrategy>(
+                dense: true,
+                value: DuplicateStrategy.importAll,
+                groupValue: _duplicateStrategy,
+                activeColor: AppColors.accent,
+                title: const Text('Import All as New', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text('Import every valid row regardless of duplicate phone numbers or emails.', style: TextStyle(fontSize: 11)),
+                onChanged: (val) {
+                  if (val != null) setState(() => _duplicateStrategy = val);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        const Text(
+          'Lead Preview List',
+          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          constraints: const BoxConstraints(maxHeight: 250),
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(12),
@@ -319,8 +382,15 @@ class _LeadImportScreenState extends ConsumerState<LeadImportScreen> {
           padding: EdgeInsets.zero,
         );
       case _RowStatus.duplicate:
-        return const Chip(
-          label: Text('Duplicate (Skip)', style: TextStyle(color: AppColors.textPrimary, fontSize: 11)),
+        return Chip(
+          label: Text(
+            _duplicateStrategy == DuplicateStrategy.merge
+                ? 'Duplicate (Merge)'
+                : _duplicateStrategy == DuplicateStrategy.importAll
+                    ? 'Duplicate (Import)'
+                    : 'Duplicate (Skip)',
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 11),
+          ),
           backgroundColor: AppColors.warning,
           padding: EdgeInsets.zero,
         );
@@ -481,6 +551,7 @@ class _LeadImportScreenState extends ConsumerState<LeadImportScreen> {
           email: email,
           notes: notes,
           channel: channel,
+          duplicateLeadId: duplicate.id,
           status: _RowStatus.duplicate,
         ));
         _dupCount++;
@@ -502,35 +573,56 @@ class _LeadImportScreenState extends ConsumerState<LeadImportScreen> {
     final profile = ref.read(authProvider).profile;
     if (profile == null || profile.companyId == null) return;
 
-    final leadsToInsert = _previewRows
-        .where((r) => r.status == _RowStatus.ready)
-        .map((r) => {
-              'company_id': profile.companyId,
-              'property_id': _selectedPropertyId,
-              'buyer_name': r.name,
-              'buyer_phone': r.phone,
-              'buyer_email': r.email?.isEmpty ?? true ? null : r.email,
-              'notes': r.notes?.isEmpty ?? true ? null : r.notes,
-              'source_channel': r.channel?.isEmpty ?? true ? 'walk_in' : r.channel,
-              'stage': LeadStage.newLead.value,
-            })
-        .toList();
+    final List<Map<String, dynamic>> leadsToInsert = [];
+    int mergedCount = 0;
 
-    if (leadsToInsert.isEmpty) {
+    for (final r in _previewRows) {
+      if (r.status == _RowStatus.invalid) continue;
+
+      if (r.status == _RowStatus.ready || _duplicateStrategy == DuplicateStrategy.importAll) {
+        leadsToInsert.add({
+          'company_id': profile.companyId,
+          'property_id': _selectedPropertyId,
+          'buyer_name': r.name,
+          'buyer_phone': r.phone,
+          'buyer_email': r.email?.isEmpty ?? true ? null : r.email,
+          'notes': r.notes?.isEmpty ?? true ? null : r.notes,
+          'source_channel': r.channel?.isEmpty ?? true ? 'walk_in' : r.channel,
+          'stage': LeadStage.newLead.value,
+        });
+      } else if (r.status == _RowStatus.duplicate && _duplicateStrategy == DuplicateStrategy.merge) {
+        if (r.duplicateLeadId != null) {
+          // Merge note into existing lead timeline
+          final noteText = 'Listing inquiry: ${r.notes ?? "Interested in listing"} (Merged from CSV)';
+          ref.read(leadProvider.notifier).appendLeadNote(r.duplicateLeadId!, noteText).ignore();
+          mergedCount++;
+        }
+      }
+    }
+
+    if (leadsToInsert.isEmpty && mergedCount == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No valid leads to import.'), backgroundColor: AppColors.warning),
+        const SnackBar(content: Text('No valid leads to import or merge.'), backgroundColor: AppColors.warning),
       );
       return;
     }
 
     setState(() => _isImporting = true);
-    final success = await ref.read(leadProvider.notifier).bulkInsertLeads(leadsToInsert);
+    bool insertSuccess = true;
+    if (leadsToInsert.isNotEmpty) {
+      insertSuccess = await ref.read(leadProvider.notifier).bulkInsertLeads(leadsToInsert);
+    }
     setState(() => _isImporting = false);
 
     if (mounted) {
-      if (success) {
+      if (insertSuccess) {
+        final msg = leadsToInsert.isNotEmpty && mergedCount > 0
+            ? 'Imported ${leadsToInsert.length} new leads and merged $mergedCount existing contacts!'
+            : leadsToInsert.isNotEmpty
+                ? 'Successfully imported ${leadsToInsert.length} leads!'
+                : 'Successfully merged $mergedCount existing contacts!';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Successfully imported ${leadsToInsert.length} leads!')),
+          SnackBar(content: Text(msg), backgroundColor: AppColors.success),
         );
         Navigator.pop(context);
       } else {
@@ -555,12 +647,15 @@ class _LeadImportScreenState extends ConsumerState<LeadImportScreen> {
 
 enum _RowStatus { ready, duplicate, invalid }
 
+enum DuplicateStrategy { skip, merge, importAll }
+
 class _ImportRowPreview {
   final String name;
   final String phone;
   final String? email;
   final String? notes;
   final String? channel;
+  final String? duplicateLeadId;
   final _RowStatus status;
 
   _ImportRowPreview({
@@ -569,6 +664,7 @@ class _ImportRowPreview {
     this.email,
     this.notes,
     this.channel,
+    this.duplicateLeadId,
     required this.status,
   });
 }

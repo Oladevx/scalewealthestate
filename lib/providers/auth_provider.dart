@@ -258,10 +258,13 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  /// Updates the profile (name, phone, avatar) for the currently authenticated user.
+  /// Updates the profile (name, phone, avatar, bank details) for the currently authenticated user.
   Future<bool> updateProfile({
     required String fullName,
     required String phone,
+    String? bankName,
+    String? accountNumber,
+    String? accountName,
     Uint8List? avatarBytes,
     String? avatarName,
   }) async {
@@ -283,11 +286,17 @@ class AuthNotifier extends Notifier<AuthState> {
         );
       }
 
-      final updatedData = await _supabaseService.update('profiles', profile.id, {
+      final updateMap = <String, dynamic>{
         'full_name': fullName,
         'phone': phone,
         'avatar_url': newAvatarUrl,
-      });
+      };
+
+      if (bankName != null) updateMap['bank_name'] = bankName;
+      if (accountNumber != null) updateMap['account_number'] = accountNumber;
+      if (accountName != null) updateMap['account_name'] = accountName;
+
+      final updatedData = await _supabaseService.update('profiles', profile.id, updateMap);
 
       state = AuthState(
         profile: Profile.fromJson(updatedData),

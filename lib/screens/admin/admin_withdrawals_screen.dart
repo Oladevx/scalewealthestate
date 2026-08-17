@@ -8,6 +8,7 @@ import 'package:scalewealthestate/models/models.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/earnings_provider.dart';
 import 'package:scalewealthestate/providers/partner_provider.dart';
+import 'package:scalewealthestate/services/paystack_service.dart';
 
 class AdminWithdrawalsScreen extends ConsumerStatefulWidget {
   const AdminWithdrawalsScreen({super.key});
@@ -31,44 +32,139 @@ class _AdminWithdrawalsScreenState extends ConsumerState<AdminWithdrawalsScreen>
 
   Future<void> _handleApprove(Transaction transaction, Profile? partner) async {
     final formattedAmount = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0).format(transaction.amount);
-    final bankDetails = partner != null ? '${partner.bankName} (${partner.accountNumber})' : 'N/A';
+    final bankName = partner?.bankName ?? 'N/A';
+    final accountNumber = partner?.accountNumber ?? 'N/A';
+    final accountName = partner?.accountName ?? partner?.fullName ?? 'N/A';
 
-    final bool? confirm = await showDialog<bool>(
+    final String? actionChoice = await showDialog<String>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Confirm Payment'),
-          content: Text('Are you sure you have completed the bank transfer of $formattedAmount to the partner\'s bank account?\n\nTarget bank: $bankDetails\nAccount Name: ${partner?.accountName ?? "N/A"}\n\nThis will mark the withdrawal as completed.'),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.payment_rounded, color: AppColors.accent),
+              SizedBox(width: 8),
+              Text('Approve & Pay Withdrawal'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Amount: $formattedAmount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bank: $bankName', style: const TextStyle(fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text('Account: $accountNumber', style: const TextStyle(fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text('Account Name: $accountName', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('Select your payment method:'),
+            ],
+          ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => Navigator.of(context).pop(null),
               child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
             ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-              child: const Text('Mark as Paid', style: TextStyle(color: Colors.white)),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop('manual'),
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Mark Paid Manually'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.of(context).pop('paystack'),
+              icon: const Icon(Icons.bolt_rounded, size: 16, color: Colors.white),
+              label: const Text('Pay Instantly via Paystack', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.success,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
             ),
           ],
         );
       },
     );
 
-    if (confirm == true) {
-      setState(() => _isActionInProgress = true);
-      final success = await ref.read(earningsProvider.notifier).resolveWithdrawalRequest(transaction.id, TransactionStatus.completed);
+    if (actionChoice == null) return;
+
+    setState(() => _isActionInProgress = true);
+
+    try {
+      if (actionChoice == 'paystack') {
+        if (partner?.accountNumber == null || partner!.accountNumber!.trim().isEmpty || partner.bankName == null) {
+          throw Exception('Partner has not configured valid bank details.');
+        }
+
+        // 1. Resolve Bank Code
+        final banks = await PaystackService.getBankList();
+        final bankInfo = banks.firstWhere(
+          (b) => b.name.toLowerCase() == partner.bankName!.toLowerCase(),
+          orElse: () => banks.first,
+        );
+
+        // 2. Create Paystack Transfer Recipient
+        final recipientRes = await PaystackService.createTransferRecipient(
+          name: accountName,
+          accountNumber: partner.accountNumber!.trim(),
+          bankCode: bankInfo.code,
+        );
+
+        if (recipientRes['success'] != true) {
+          throw Exception(recipientRes['message'] ?? 'Failed to setup transfer recipient on Paystack.');
+        }
+
+        // 3. Initiate Transfer Payout
+        final transferRes = await PaystackService.initiateTransfer(
+          recipientCode: recipientRes['recipientCode'] as String,
+          amountInNaira: transaction.amount,
+          reason: 'Commission withdrawal payout for ${partner.fullName ?? partner.email}',
+        );
+
+        if (transferRes['success'] != true) {
+          throw Exception(transferRes['message'] ?? 'Paystack transfer payout failed.');
+        }
+      }
+
+      // Mark transaction status as completed in database
+      final success = await ref.read(earningsProvider.notifier).resolveWithdrawalRequest(
+            transaction.id,
+            TransactionStatus.completed,
+          );
+
       setState(() => _isActionInProgress = false);
 
       if (mounted) {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Withdrawal marked as completed and paid!'),
+            SnackBar(
+              content: Text(
+                actionChoice == 'paystack'
+                    ? 'Transfer initiated via Paystack & withdrawal marked completed!'
+                    : 'Withdrawal marked as completed and paid!',
+              ),
               behavior: SnackBarBehavior.floating,
+              backgroundColor: AppColors.success,
             ),
           );
         } else {
-          final error = ref.read(earningsProvider).errorMessage ?? 'Approval failed';
+          final error = ref.read(earningsProvider).errorMessage ?? 'Approval update failed';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(error),
@@ -77,6 +173,17 @@ class _AdminWithdrawalsScreenState extends ConsumerState<AdminWithdrawalsScreen>
             ),
           );
         }
+      }
+    } catch (e) {
+      setState(() => _isActionInProgress = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Payout Error: $e'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
   }

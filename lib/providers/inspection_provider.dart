@@ -4,6 +4,7 @@ import 'package:scalewealthestate/models/models.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/lead_provider.dart';
 import 'package:scalewealthestate/providers/task_provider.dart';
+import 'package:scalewealthestate/services/bulk_messaging_service.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 import 'package:scalewealthestate/core/enums/enums.dart';
 
@@ -188,6 +189,15 @@ class InspectionNotifier extends Notifier<InspectionState> {
       // 4. Update the lead stage to 'inspection_booked'
       await leadNotifier.updateStage(lead.id, LeadStage.inspectionBooked);
 
+      // 5. Send automated confirmation SMS via SmartSMSSolutions / Termii
+      if (authProfile.phone != null && authProfile.phone!.isNotEmpty) {
+        BulkMessagingService.sendSingleSms(
+          phone: authProfile.phone!,
+          message:
+              'Hello ${authProfile.fullName ?? "Valued Client"}, your property inspection request for $scheduledDate at $scheduledTime has been received. Our team will confirm shortly. - ScaleWealth Estate',
+        ).ignore();
+      }
+
       // Update local inspections list
       state = state.copyWith(
         inspections: [newInspection, ...state.inspections],
@@ -231,6 +241,42 @@ class InspectionNotifier extends Notifier<InspectionState> {
                 priority: TaskPriority.high,
                 dueDate: updated.scheduledAt.subtract(const Duration(hours: 1)),
               );
+        }
+
+        // Auto-send confirmation SMS to buyer
+        Lead? lead;
+        if (updated.leadId != null) {
+          final leads = ref.read(leadProvider).leads;
+          lead = leads.cast<Lead?>().firstWhere((l) => l?.id == updated.leadId, orElse: () => null);
+        }
+
+        final buyerPhone = lead?.buyerPhone;
+        final buyerName = lead?.buyerName ?? 'Valued Client';
+        if (buyerPhone != null && buyerPhone.isNotEmpty) {
+          BulkMessagingService.sendInspectionReminderSms(
+            buyerPhone: buyerPhone,
+            buyerName: buyerName,
+            propertyTitle: 'Scheduled Property',
+            inspectionDateTime: '${updated.scheduledDate} at ${updated.scheduledTime}',
+            agentName: 'Assigned Realtor',
+            agentPhone: '0800-SCALEWEALTH',
+          ).ignore();
+        }
+      } else if (status == InspectionStatus.cancelled) {
+        Lead? lead;
+        if (updated.leadId != null) {
+          final leads = ref.read(leadProvider).leads;
+          lead = leads.cast<Lead?>().firstWhere((l) => l?.id == updated.leadId, orElse: () => null);
+        }
+
+        final buyerPhone = lead?.buyerPhone;
+        final buyerName = lead?.buyerName ?? 'Client';
+        if (buyerPhone != null && buyerPhone.isNotEmpty) {
+          BulkMessagingService.sendSingleSms(
+            phone: buyerPhone,
+            message:
+                'Hello $buyerName, your property inspection scheduled for ${updated.scheduledDate} has been cancelled. Please contact your agent to reschedule. - ScaleWealth Estate',
+          ).ignore();
         }
       }
 

@@ -7,6 +7,8 @@ import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/core/enums/enums.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 
+import 'package:scalewealthestate/services/paystack_service.dart';
+
 class PartnerProfileScreen extends ConsumerStatefulWidget {
   const PartnerProfileScreen({super.key});
 
@@ -18,6 +20,15 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
+  late final TextEditingController _accountNumberController;
+  late final TextEditingController _accountNameController;
+
+  List<BankInfo> _banks = PaystackService.defaultBanks;
+  BankInfo? _selectedBank;
+  bool _isLoadingBanks = false;
+  bool _isResolvingAccount = false;
+  String? _resolvedAccountName;
+  String? _resolveError;
 
   XFile? _newAvatarFile;
   Uint8List? _newAvatarBytes;
@@ -29,12 +40,68 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final profile = ref.read(authProvider).profile;
     _nameController = TextEditingController(text: profile?.fullName ?? '');
     _phoneController = TextEditingController(text: profile?.phone ?? '');
+    _accountNumberController = TextEditingController(text: profile?.accountNumber ?? '');
+    _accountNameController = TextEditingController(text: profile?.accountName ?? '');
+    _resolvedAccountName = profile?.accountName;
+
+    _loadBanksAndMatch(profile?.bankName);
+  }
+
+  Future<void> _loadBanksAndMatch(String? currentBankName) async {
+    setState(() => _isLoadingBanks = true);
+    final banks = await PaystackService.getBankList();
+    if (mounted) {
+      setState(() {
+        _banks = banks;
+        _isLoadingBanks = false;
+        if (currentBankName != null && currentBankName.isNotEmpty) {
+          try {
+            _selectedBank = _banks.firstWhere(
+              (b) => b.name.toLowerCase() == currentBankName.toLowerCase(),
+            );
+          } catch (_) {
+            _selectedBank = _banks.isNotEmpty ? _banks.first : null;
+          }
+        }
+      });
+    }
+  }
+
+  Future<void> _triggerAccountResolution() async {
+    final account = _accountNumberController.text.trim();
+    if (account.length != 10 || _selectedBank == null) return;
+
+    setState(() {
+      _isResolvingAccount = true;
+      _resolveError = null;
+    });
+
+    final res = await PaystackService.resolveAccountNumber(
+      accountNumber: account,
+      bankCode: _selectedBank!.code,
+    );
+
+    if (mounted) {
+      setState(() {
+        _isResolvingAccount = false;
+        if (res['success'] == true) {
+          _resolvedAccountName = res['accountName'] as String?;
+          _accountNameController.text = _resolvedAccountName ?? '';
+          _resolveError = null;
+        } else {
+          _resolvedAccountName = null;
+          _resolveError = res['message'] as String? ?? 'Could not verify account name.';
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _accountNumberController.dispose();
+    _accountNameController.dispose();
     super.dispose();
   }
 
@@ -62,6 +129,9 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final success = await ref.read(authProvider.notifier).updateProfile(
           fullName: _nameController.text.trim(),
           phone: _phoneController.text.trim(),
+          bankName: _selectedBank?.name,
+          accountNumber: _accountNumberController.text.trim(),
+          accountName: _resolvedAccountName ?? _accountNameController.text.trim(),
           avatarBytes: _newAvatarBytes,
           avatarName: _newAvatarFile?.name,
         );
@@ -75,7 +145,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Profile updated successfully!'),
+            content: Text('Profile & bank details updated successfully!'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -381,6 +451,199 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                           return null;
                         },
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // ── Bank Payout Details Card ──
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Bank Payout Details',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shield_outlined, size: 12, color: AppColors.accent),
+                        SizedBox(width: 4),
+                        Text(
+                          'PAYSTACK VERIFIED',
+                          style: TextStyle(
+                            color: AppColors.accent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Card(
+                color: AppColors.surface,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: AppColors.border),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Bank Selector Dropdown
+                      _isLoadingBanks
+                          ? const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(12.0),
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : DropdownButtonFormField<BankInfo>(
+                              value: _selectedBank,
+                              isExpanded: true,
+                              decoration: _inputDecoration(
+                                label: 'Select Bank',
+                                icon: Icons.account_balance_rounded,
+                              ),
+                              items: _banks.map((bank) {
+                                return DropdownMenuItem<BankInfo>(
+                                  value: bank,
+                                  child: Text(
+                                    bank.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (newBank) {
+                                setState(() {
+                                  _selectedBank = newBank;
+                                });
+                                _triggerAccountResolution();
+                              },
+                            ),
+                      const SizedBox(height: 16),
+
+                      // 10-Digit Account Number
+                      TextFormField(
+                        controller: _accountNumberController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        decoration: _inputDecoration(
+                          label: '10-Digit NUBAN Account Number',
+                          icon: Icons.numbers_rounded,
+                        ),
+                        onChanged: (val) {
+                          if (val.length == 10) {
+                            _triggerAccountResolution();
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Live Verification Feedback Card
+                      if (_isResolvingAccount)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
+                          ),
+                          child: const Row(
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                'Verifying account name via Paystack...',
+                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (_resolvedAccountName != null && _resolvedAccountName!.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle_rounded, color: AppColors.accent, size: 18),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'VERIFIED ACCOUNT NAME',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.accent,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _resolvedAccountName!,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (_resolveError != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.error.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 18),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _resolveError!,
+                                  style: const TextStyle(fontSize: 12, color: AppColors.error),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),

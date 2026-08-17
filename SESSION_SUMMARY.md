@@ -1,0 +1,129 @@
+# ScaleWealth Estate — Session Summary
+
+Project root: `C:\Users\Admin\Desktop\scalewealthestate`
+Last updated: 2026-08-16
+
+## What this project is
+ScaleWealth Estate (formerly "PPN"/"Nissie") — a real-estate sales & commission management system
+(Flutter app + Supabase backend + Firebase hosting + GitHub Actions CI/CD).
+
+## Completed work
+
+### 1. Rebrand & project move
+- App/package renamed `ppn` → `scalewealthestate`; all `package:ppn/` imports updated
+- Folder moved to `Desktop\scalewealthestate`
+- Fresh clean git history on `main`, pushed to private repo `pastrola1-cmd/scalewealthestate`
+- Android IDs kept as `com.scalewealthestate.ppn`
+
+### 2. Security & audit pass
+- Hardcoded Paystack secret key + Supabase `service_role` key removed from all JS/Dart files
+- `env.txt` is gitignored and untracked; `ENV_TXT` + `FIREBASE_TOKEN` secrets set on GitHub
+- Companies data-leak fixed: RLS patch `supabase/fix_companies_rls.sql` (was run successfully) —
+  dropped `companies_public_select`, revoked sensitive-column SELECT from anon, created `companies_public_view`
+- ~20 audit fixes: mounted-state checks, `withOpacity` → `withValues`,
+  `activeColor` → `activeThumbColor`, typo `scalewealthestte` → `scalewealthestate` (4 files),
+  portrait lock mobile-only, `print` → `debugPrint`
+- Paystack edge function written at `supabase/functions/paystack/index.ts` — **NOT yet deployed**
+
+### 3. CI/CD pipeline (GitHub Actions)
+- `deploy.yml`: analyze + tests → deploy web to Firebase Hosting → build release APK
+- Fixed "env.txt missing during asset bundling" in CI (recreate step added to both build jobs)
+
+### 4. Login bug — "login page just reloads after signup"
+Symptom: after signing up, entering credentials reloads the login page instead of entering the dashboard.
+
+Root causes (verified live against the project):
+1. Old accounts (created while the DB was briefly broken — missing `companies` table)
+   have **no profile row**. The DB trigger `handle_new_user` only fires on new signups,
+   so old accounts never got profiles.
+2. The app's fallback path (auto-create the missing profile on login) was **blocked by RLS**:
+   a `profiles_insert` policy never existed on `public.profiles` (checked all ~30 SQL files).
+   Inserts return `42501 new row violates row-level security policy`.
+3. If `supabase/fix_profiles_rls_recursion.sql` is ever re-run, it DROPS ALL policies on
+   `profiles` and recreates only select/update — silently wiping `profiles_insert`.
+   A warning guard now sits at the top of that file.
+
+Fix shipped (in repo):
+- `supabase/fix_login_profiles.sql` — trigger function + `on_auth_user_created` trigger
+  + the missing insert policy
+- `android/app/build.gradle.kts` — enabled core library desugaring
+  (`isCoreLibraryDesugaringEnabled = true` + `desugar_jdk_libs:2.1.4`)
+  required by `flutter_local_notifications` v18 (was failing `checkReleaseAarMetadata`)
+
+Verification performed (live API tests against `wzotqxrmewmgqetpahrm.supabase.co`):
+- Health check OK; signup returns instant session (email confirmation OFF)
+- **New signups work end-to-end**: profile row auto-created with correct role,
+  `status = approved`, company attached (HTTP 200) — proven, not assumed
+- The insert policy is **still absent** as of the latest probe (`42501`)
+- CI fully green on latest commits (`c5e8c39`, `f2845a5`): analyze 0 issues,
+  tests 70/70, web deploy OK, APK build OK
+- Fresh APK artifact downloaded to `build\apk_ci\app-release.apk` (~23.9 MB)
+
+## Current state
+- Web: LIVE at https://scalewealthestate.web.app (current build)
+- CI/CD: all jobs green
+- New signups: working (server-verified)
+- Old accounts: one DB statement away from self-healing
+
+## ONE REMAINING ACTION (user side, ~30 seconds)
+In Supabase Dashboard → SQL Editor (project `wzotqxrmewmgqetpahrm`), run:
+
+```sql
+CREATE POLICY profiles_insert ON public.profiles
+  FOR INSERT TO authenticated
+  WITH CHECK (id = auth.uid());
+```
+
+Effect: the app's fallback insert succeeds → old accounts self-heal on next login.
+After running it, ping the assistant → it re-probes live and confirms the flip.
+
+Optional self-check query:
+```sql
+SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='profiles';
+```
+
+## 2026-08-17 — NEW BUG FOUND & DIAGNOSED: signup 500 for Free/Starter plans
+Symptom reported: new user registers → doesn't get in; signing in with the same
+details later fails.
+
+Root cause (verified live with curl against `wzotqxrmewmgqetpahrm.supabase.co`):
+- Signing up as Agency Admin with plan **"Free Agency Starter"** (`free`) or
+  **"Starter Agency Plan"** (`starter`) → HTTP 500
+  `23514 violates check constraint "companies_subscription_tier_check"`
+- Live CHECK only allows `('basic','growth','enterprise')`; the app offers
+  `free` and `starter` too (signup_screen.dart `_selectedSubscriptionTier`)
+- The trigger `handle_new_user` inserts the company with the raw tier →
+  constraint violation → transaction rolls back → **user is never created** →
+  login with the same credentials fails ("Invalid login credentials")
+- Plan `growth` (the default) works: HTTP 200, profile + company created (proven)
+- Buyer signup works: HTTP 200, profile created with role/status (proven)
+
+Fix shipped (in repo):
+- `supabase/fix_subscription_tier_check.sql` — DROP + recreate the CHECK to
+  allow `('free','basic','starter','growth','enterprise')`
+- `add_subscriptions_migration.sql` + `consolidated_db_catchup.sql` updated
+  with the same expanded CHECK (so fresh setups don't reintroduce it)
+
+## ONE NEW ACTION NEEDED (user side, ~10 seconds)
+In Supabase Dashboard → SQL Editor, run the contents of
+`supabase/fix_subscription_tier_check.sql` (or just the two ALTER statements).
+After that, Free/Starter agency signups succeed. Ping the assistant to re-verify.
+
+## Housekeeping
+Delete 9 test accounts created during verification (Dashboard → Authentication → Users):
+`swetest-*` (5), `sweprobe-*` (2), `pathA-probe-*` (1), `probe-*` (1) — all `@example.com`.
+
+## Still open / not yet done (no urgency)
+- Deploy the Paystack edge function: `supabase functions deploy paystack` and set
+  `PAYSTACK_SECRET_KEY` as a Supabase Edge Functions secret
+- Rotate the historically-exposed Supabase `service_role` key and the old
+  Paystack live secret (assume compromised — they were once committed)
+- SmartSMS token (`SMARTSMS_TOKEN` in env.txt) is empty
+
+## Useful commands
+```bash
+flutter analyze          # 0 issues
+flutter test             # 70/70 pass
+flutter build apk --release
+gh run list --repo pastrola1-cmd/scalewealthestate
+```

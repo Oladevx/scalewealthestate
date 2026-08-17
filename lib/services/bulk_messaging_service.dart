@@ -173,4 +173,79 @@ class BulkMessagingService {
       'total': recipients.length,
     };
   }
+
+  /// Sends a single transactional SMS (e.g. for inspection confirmation, reminder, or lead welcome)
+  static Future<bool> sendSingleSms({
+    required String phone,
+    required String message,
+  }) async {
+    final cleanPhone = phone.replaceAll(RegExp(r'\s+|-'), '').trim();
+    if (cleanPhone.isEmpty) return false;
+
+    final termiiApiKey = dotenv.env['TERMII_API_KEY'] ?? '';
+    final smartSmsToken = dotenv.env['SMARTSMS_TOKEN'] ?? '';
+    final senderId = dotenv.env['SMARTSMS_SENDER_ID'] ?? dotenv.env['TERMII_SENDER_ID'] ?? 'ScaleWealth';
+
+    if (smartSmsToken.isNotEmpty) {
+      try {
+        final response = await http.post(
+          Uri.parse('https://app.smartsmssolutions.com/io/api/client/v1/sms/'),
+          body: {
+            'token': smartSmsToken,
+            'sender': senderId,
+            'to': cleanPhone,
+            'message': message,
+            'type': '0',
+            'routing': '4', // Corporate Route for DND delivery
+          },
+        );
+        return response.statusCode == 200 || response.statusCode == 201;
+      } catch (e) {
+        debugPrint('SmartSMS single send error: $e');
+        return false;
+      }
+    } else if (termiiApiKey.isNotEmpty) {
+      try {
+        final response = await http.post(
+          Uri.parse('https://api.ng.termii.com/api/sms/send'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'api_key': termiiApiKey,
+            'to': cleanPhone,
+            'from': senderId,
+            'sms': message,
+            'type': 'plain',
+            'channel': 'generic',
+          }),
+        );
+        return response.statusCode == 200;
+      } catch (e) {
+        debugPrint('Termii single send error: $e');
+        return false;
+      }
+    } else {
+      // Simulation mode
+      debugPrint('[SIMULATED SMS] To: $cleanPhone | Sender: $senderId | Msg: $message');
+      return true;
+    }
+  }
+
+  /// Sends a formatted Inspection Reminder SMS with location & agent details
+  static Future<bool> sendInspectionReminderSms({
+    required String buyerPhone,
+    required String buyerName,
+    required String propertyTitle,
+    required String inspectionDateTime,
+    required String agentName,
+    required String agentPhone,
+    String? locationAddress,
+  }) async {
+    final locationText = locationAddress != null && locationAddress.isNotEmpty
+        ? ' Location: $locationAddress.'
+        : '';
+    final message =
+        'Hello $buyerName, your property inspection for "$propertyTitle" is scheduled for $inspectionDateTime.$locationText Your assigned agent is $agentName ($agentPhone). See you there! - ScaleWealth Estate';
+
+    return await sendSingleSms(phone: buyerPhone, message: message);
+  }
 }

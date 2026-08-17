@@ -418,6 +418,24 @@ class LeadNotifier extends Notifier<LeadState> {
     }
   }
 
+  /// Appends notes/inquiry to an existing lead (used during CSV merge).
+  Future<bool> appendLeadNote(String leadId, String newNote) async {
+    try {
+      final lead = state.leads.cast<Lead?>().firstWhere((l) => l?.id == leadId, orElse: () => null);
+      final existingNote = lead?.notes ?? '';
+      final updatedNote = existingNote.isNotEmpty ? '$existingNote\n$newNote' : newNote;
+
+      await _supabaseService.update('leads', leadId, {
+        'notes': updatedNote,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Error appending lead note: $e');
+      return false;
+    }
+  }
+
   Future<void> _clearStoredReferral() async {
     await _secureStorage.delete(key: 'last_referral_code');
     await _secureStorage.delete(key: 'last_referral_property_id');
