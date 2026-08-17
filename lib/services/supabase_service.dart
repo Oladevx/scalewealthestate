@@ -78,6 +78,11 @@ class SupabaseService {
     return response;
   }
 
+  /// Executes a database function (RPC) with the given [params].
+  Future<T?> rpc<T>(String fn, [Map<String, dynamic>? params]) async {
+    return await _client.rpc<T>(fn, params: params ?? {});
+  }
+
   /// Inserts [data] into [table] and returns the newly created row.
   Future<Map<String, dynamic>> insert(
     String table,

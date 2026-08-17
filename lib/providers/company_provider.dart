@@ -96,6 +96,11 @@ class CompanyNotifier extends Notifier<CompanyState> {
     bool? whatsappEnabled,
     String? whatsappTemplateName,
     String? customDomain,
+    bool? metaLeadEnabled,
+    String? metaPageId,
+    String? metaAppSecret,
+    String? metaPageAccessToken,
+    String? metaWebhookVerifyToken,
   }) async {
     final companyId = state.company?.id;
     if (companyId == null) return false;
@@ -117,6 +122,11 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'whatsapp_enabled': ?whatsappEnabled,
         'whatsapp_template_name': whatsappTemplateName,
         'custom_domain': customDomain,
+        'meta_lead_enabled': ?metaLeadEnabled,
+        'meta_page_id': metaPageId,
+        'meta_app_secret': metaAppSecret,
+        'meta_page_access_token': metaPageAccessToken,
+        'meta_webhook_verify_token': metaWebhookVerifyToken,
       });
       state = CompanyState(company: Company.fromJson(updatedData), isLoading: false);
       return true;

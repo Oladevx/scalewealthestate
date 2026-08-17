@@ -23,6 +23,11 @@ class Company {
   final bool whatsappEnabled;
   final String whatsappTemplateName;
   final String? customDomain;
+  final bool metaLeadEnabled;
+  final String? metaPageId;
+  final String? metaAppSecret;
+  final String? metaPageAccessToken;
+  final String? metaWebhookVerifyToken;
 
   const Company({
     required this.id,
@@ -46,6 +51,11 @@ class Company {
     this.whatsappEnabled = false,
     this.whatsappTemplateName = 'property_inquiry_auto',
     this.customDomain,
+    this.metaLeadEnabled = false,
+    this.metaPageId,
+    this.metaAppSecret,
+    this.metaPageAccessToken,
+    this.metaWebhookVerifyToken,
   });
 
   factory Company.fromJson(Map<String, dynamic> json) {
@@ -73,6 +83,11 @@ class Company {
       whatsappEnabled: (json['whatsapp_enabled'] as bool?) ?? false,
       whatsappTemplateName: (json['whatsapp_template_name'] as String?) ?? 'property_inquiry_auto',
       customDomain: json['custom_domain'] as String?,
+      metaLeadEnabled: (json['meta_lead_enabled'] as bool?) ?? false,
+      metaPageId: json['meta_page_id'] as String?,
+      metaAppSecret: json['meta_app_secret'] as String?,
+      metaPageAccessToken: json['meta_page_access_token'] as String?,
+      metaWebhookVerifyToken: json['meta_webhook_verify_token'] as String?,
     );
   }
 
@@ -99,6 +114,11 @@ class Company {
       'whatsapp_enabled': whatsappEnabled,
       'whatsapp_template_name': whatsappTemplateName,
       'custom_domain': customDomain,
+      'meta_lead_enabled': metaLeadEnabled,
+      'meta_page_id': metaPageId,
+      'meta_app_secret': metaAppSecret,
+      'meta_page_access_token': metaPageAccessToken,
+      'meta_webhook_verify_token': metaWebhookVerifyToken,
     };
   }
 
@@ -124,6 +144,11 @@ class Company {
     bool? whatsappEnabled,
     String? whatsappTemplateName,
     Object? customDomain = const Object(),
+    bool? metaLeadEnabled,
+    String? metaPageId,
+    String? metaAppSecret,
+    String? metaPageAccessToken,
+    String? metaWebhookVerifyToken,
   }) {
     return Company(
       id: id ?? this.id,
@@ -151,6 +176,11 @@ class Company {
       customDomain: customDomain == const Object()
           ? this.customDomain
           : (customDomain as String?),
+      metaLeadEnabled: metaLeadEnabled ?? this.metaLeadEnabled,
+      metaPageId: metaPageId ?? this.metaPageId,
+      metaAppSecret: metaAppSecret ?? this.metaAppSecret,
+      metaPageAccessToken: metaPageAccessToken ?? this.metaPageAccessToken,
+      metaWebhookVerifyToken: metaWebhookVerifyToken ?? this.metaWebhookVerifyToken,
     );
   }
 }

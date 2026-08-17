@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -78,6 +79,7 @@ import 'package:scalewealthestate/screens/shared/help_screen.dart';
 import 'package:scalewealthestate/screens/shared/support_screen.dart';
 import 'package:scalewealthestate/screens/auth/forgot_password_screen.dart';
 import 'package:scalewealthestate/screens/admin/audit_logs_screen.dart';
+import 'package:scalewealthestate/screens/admin/meta_leads_settings_screen.dart';
 import 'package:scalewealthestate/screens/shared/system_status_screen.dart';
 import 'package:scalewealthestate/screens/shared/changelog_screen.dart';
 
@@ -138,6 +140,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           state.matchedLocation == '/signup' ||
           state.matchedLocation == '/onboarding';
       final isAuthLoading = state.matchedLocation == '/auth-loading';
+
+      // ── Capture and persist affiliate attribution parameter (?ref=...) ──
+      final refCode = state.uri.queryParameters['ref'];
+      if (refCode != null && refCode.isNotEmpty) {
+        const FlutterSecureStorage().write(key: 'last_referral_code', value: refCode).ignore();
+      }
+      final propId = state.pathParameters['id'] ?? state.uri.queryParameters['property_id'];
+      if (propId != null && propId.isNotEmpty) {
+        const FlutterSecureStorage().write(key: 'last_referral_property_id', value: propId).ignore();
+      }
 
       // ── While auth is loading, show a branded loading screen ──
       if (authState.isLoading) {
@@ -328,6 +340,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/subscriptions',
         name: 'adminSubscriptions',
         builder: (context, state) => const SubscriptionScreen(),
+      ),
+      GoRoute(
+        path: '/admin/meta-leads',
+        name: 'adminMetaLeads',
+        builder: (context, state) => const MetaLeadsSettingsScreen(),
       ),
       GoRoute(
         path: '/messaging/bulk',
