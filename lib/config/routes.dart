@@ -228,6 +228,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         return _getDefaultRouteForRole(profile.role);
       }
       if (location.startsWith('/admin')) {
+        if (profile.role == UserRole.platformAdmin && (location == '/admin/dashboard' || location == '/admin')) {
+          return '/platform/dashboard';
+        }
         final isAdminOrPlatform = profile.role == UserRole.admin || profile.role == UserRole.platformAdmin;
         final isManagerBilling = profile.role == UserRole.manager && location == '/admin/billing';
         if (!isAdminOrPlatform && !isManagerBilling) {
