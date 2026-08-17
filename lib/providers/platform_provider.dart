@@ -27,6 +27,8 @@ class PlatformCompanyData {
 
 class PlatformState {
   final List<PlatformCompanyData> companies;
+  final List<Property> allProperties;
+  final List<Profile> allProfiles;
   final int totalProperties;
   final int totalPartners;
   final double totalSalesProcessed;
@@ -37,6 +39,8 @@ class PlatformState {
 
   const PlatformState({
     this.companies = const [],
+    this.allProperties = const [],
+    this.allProfiles = const [],
     this.totalProperties = 0,
     this.totalPartners = 0,
     this.totalSalesProcessed = 0.0,
@@ -48,6 +52,8 @@ class PlatformState {
 
   PlatformState copyWith({
     List<PlatformCompanyData>? companies,
+    List<Property>? allProperties,
+    List<Profile>? allProfiles,
     int? totalProperties,
     int? totalPartners,
     double? totalSalesProcessed,
@@ -58,6 +64,8 @@ class PlatformState {
   }) {
     return PlatformState(
       companies: companies ?? this.companies,
+      allProperties: allProperties ?? this.allProperties,
+      allProfiles: allProfiles ?? this.allProfiles,
       totalProperties: totalProperties ?? this.totalProperties,
       totalPartners: totalPartners ?? this.totalPartners,
       totalSalesProcessed: totalSalesProcessed ?? this.totalSalesProcessed,
@@ -107,15 +115,17 @@ class PlatformNotifier extends Notifier<PlatformState> {
           .toList();
 
       // 3. Fetch all properties
-      final propertiesResponse = await _client.from('properties').select('id, company_id');
-      final List<Map<String, dynamic>> allProperties = List<Map<String, dynamic>>.from(propertiesResponse);
+      final propertiesResponse = await _client.from('properties').select();
+      final List<Property> propertiesList = List<Map<String, dynamic>>.from(propertiesResponse)
+          .map((json) => Property.fromJson(json))
+          .toList();
 
       // 4. Fetch all commissions
       final commissionsResponse = await _client.from('commissions').select('sale_price, status');
       final List<Map<String, dynamic>> allCommissions = List<Map<String, dynamic>>.from(commissionsResponse);
 
       // Compute stats
-      final totalProperties = allProperties.length;
+      final totalProperties = propertiesList.length;
       final totalPartners = allProfiles.where((p) => p.role == UserRole.partner).length;
       final totalSales = allCommissions
           .where((c) => c['status'] == 'approved' || c['status'] == 'paid')
@@ -126,7 +136,7 @@ class PlatformNotifier extends Notifier<PlatformState> {
       for (var company in companiesList) {
         final companyProfiles = allProfiles.where((p) => p.companyId == company.id).toList();
         final companyAdmins = companyProfiles.where((p) => p.role == UserRole.admin).toList();
-        final companyPropertiesCount = allProperties.where((p) => p['company_id'] == company.id).length;
+        final companyPropertiesCount = propertiesList.where((p) => p.companyId == company.id).length;
         final companyPartnersCount = companyProfiles.where((p) => p.role == UserRole.partner).length;
         final companyManagersCount = companyProfiles.where((p) => p.role == UserRole.manager).length;
         final companyMarketersCount = companyProfiles.where((p) => p.role == UserRole.marketer).length;
@@ -164,6 +174,8 @@ class PlatformNotifier extends Notifier<PlatformState> {
 
       state = PlatformState(
         companies: platformCompanies,
+        allProperties: propertiesList,
+        allProfiles: allProfiles,
         totalProperties: totalProperties,
         totalPartners: totalPartners,
         totalSalesProcessed: totalSales,
