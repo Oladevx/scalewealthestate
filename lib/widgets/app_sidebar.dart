@@ -233,6 +233,31 @@ class AppSidebar extends ConsumerWidget {
             ),
           ),
 
+          // Super Admin Platform Switcher (If platform admin)
+          if (profile?.role == UserRole.platformAdmin)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  dense: true,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  tileColor: AppColors.primary.withValues(alpha: 0.1),
+                  leading: const Icon(Icons.admin_panel_settings_rounded, color: AppColors.primary, size: 20),
+                  title: const Text(
+                    'Super Admin Platform',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13),
+                  ),
+                  onTap: () {
+                    if (Scaffold.of(context).isDrawerOpen) {
+                      Navigator.pop(context);
+                    }
+                    context.go('/platform/dashboard');
+                  },
+                ),
+              ),
+            ),
+
           // User Footer
           Container(
             padding: const EdgeInsets.all(16),

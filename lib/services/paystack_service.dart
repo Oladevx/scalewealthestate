@@ -248,6 +248,70 @@ class PaystackService {
     required String planCode,
     required String callbackUrl,
   }) async {
+    final amountInKobo = (amountInNaira * 100).toInt();
+
+    // 1. Direct Paystack API call (Primary - No Edge Function dependency required)
+    if (secretKey.isNotEmpty) {
+      try {
+        final bodyData = <String, dynamic>{
+          'email': email.trim(),
+          'amount': amountInKobo,
+          'callback_url': callbackUrl,
+        };
+        // If a valid plan exists on Paystack, include it
+        if (planCode.isNotEmpty && !planCode.startsWith('PLN_mock')) {
+          bodyData['plan'] = planCode;
+        }
+
+        final response = await http.post(
+          Uri.parse('https://api.paystack.co/transaction/initialize'),
+          headers: {
+            'Authorization': 'Bearer $secretKey',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(bodyData),
+        );
+
+        final decoded = jsonDecode(response.body);
+        if ((response.statusCode == 200 || response.statusCode == 201) && decoded['status'] == true) {
+          final data = decoded['data'];
+          return {
+            'success': true,
+            'authorizationUrl': data['authorization_url'] as String?,
+            'accessCode': data['access_code'] as String?,
+            'reference': data['reference'] as String?,
+          };
+        } else {
+          debugPrint('Paystack direct initialize with plan returned: ${response.body}');
+          // If the custom plan code was rejected by Paystack, retry standard payment
+          if (bodyData.containsKey('plan')) {
+            bodyData.remove('plan');
+            final retryResponse = await http.post(
+              Uri.parse('https://api.paystack.co/transaction/initialize'),
+              headers: {
+                'Authorization': 'Bearer $secretKey',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode(bodyData),
+            );
+            final retryDecoded = jsonDecode(retryResponse.body);
+            if ((retryResponse.statusCode == 200 || retryResponse.statusCode == 201) && retryDecoded['status'] == true) {
+              final rData = retryDecoded['data'];
+              return {
+                'success': true,
+                'authorizationUrl': rData['authorization_url'] as String?,
+                'accessCode': rData['access_code'] as String?,
+                'reference': rData['reference'] as String?,
+              };
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('Direct Paystack initialize error: $e');
+      }
+    }
+
+    // 2. Secondary fallback via Supabase Edge Function (if deployed)
     try {
       final response = await SupabaseConfig.client.functions.invoke(
         'paystack',
@@ -263,21 +327,40 @@ class PaystackService {
       if (data is Map) {
         return Map<String, dynamic>.from(data);
       }
-      return {
-        'success': false,
-        'message': 'Unexpected response from payment server.',
-      };
     } catch (e) {
-      debugPrint('Paystack initialization error: $e');
-      return {
-        'success': false,
-        'message': 'Network error initializing Paystack: $e',
-      };
+      debugPrint('Paystack Edge function invoke error: $e');
     }
+
+    return {
+      'success': false,
+      'message': 'Could not initialize Paystack payment. Please check your Paystack API keys.',
+    };
   }
 
   /// Verifies transaction completion by transaction reference code.
   static Future<bool> verifyTransaction(String reference) async {
+    // 1. Direct Paystack verification
+    if (secretKey.isNotEmpty) {
+      try {
+        final response = await http.get(
+          Uri.parse('https://api.paystack.co/transaction/verify/$reference'),
+          headers: {
+            'Authorization': 'Bearer $secretKey',
+            'Content-Type': 'application/json',
+          },
+        );
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(response.body);
+          if (decoded['status'] == true && decoded['data']?['status'] == 'success') {
+            return true;
+          }
+        }
+      } catch (e) {
+        debugPrint('Direct Paystack verify error: $e');
+      }
+    }
+
+    // 2. Supabase function fallback
     try {
       final response = await SupabaseConfig.client.functions.invoke(
         'paystack',

@@ -148,6 +148,34 @@ NOTE: The working tree also contains uncommitted parallel-session work
 was NOT committed here and must be committed separately, plus a new widget
 `digital_offer_modal.dart` / `pwa_install_prompt.dart`.
 
+## 2026-08-17 — NEW: Lead Sourcing (public web + Google Places), commit `95f8540`
+- `supabase/add_lead_sourcing.sql` — `prospects` staging table (pending/approved/
+  rejected, company-scoped), RLS (sync-agent insert, approved/owner read,
+  admin delete), `create_prospect()` (dedup by phone, company guard allowing
+  server context), `approve_prospect()` (moves into `leads` with
+  `source_channel='web_scrape'`, dedup by phone, returns lead id)
+- `supabase/functions/lead-scraper/index.ts` — POST-only edge function,
+  authenticated user resolves own company; `action:"google"` via Google Places
+  Text Search + Details (`GOOGLE_PLACES_API_KEY` secret); `action:"urls"` fetches
+  up to 10 pages and regex-extracts phone/email (12s timeout, max 2MB);
+  inserts via `create_prospect` RPC
+- App UI: `LeadSourcingScreen` at `/admin/lead-sourcing` (sidebar → MARKETING →
+  Lead Sourcing) — Google search tab (query/location/max slider), URL mode tab
+  (up to 10 URLs), review queue tab with Approve to Leads / Discard
+- NOTE: Lead Sourcing only grabs public business contact info (no personal data).
+
+TO DEPLOY (user side):
+1. Supabase SQL Editor: run `supabase/add_lead_sourcing.sql`
+2. `supabase functions deploy lead-scraper`
+3. `supabase secrets set GOOGLE_PLACES_API_KEY=...`
+4. (If not done) also deploy `meta-lead-webhook` + run `add_meta_lead_ads.sql`
+
+## STILL OPEN / UNCONFIRMED (ask user)
+- Blank screen after login on web: `2336e6d` ships an on-screen error view —
+  user must hard-refresh and report the red error text
+- Whether user has run `add_meta_lead_ads.sql` / meta function deploy (unconfirmed)
+- Paystack function deploy; service_role key rotation (from housekeeping above)
+
 ## Useful commands
 ```bash
 flutter analyze          # 0 issues
