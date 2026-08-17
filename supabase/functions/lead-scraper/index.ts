@@ -133,54 +133,54 @@ Deno.serve(async (req) => {
     const searchText = location ? `${query} in ${location}` : query;
 
     const searchResp = await fetch(
-      `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(searchText)}&key=${googleKey}`,
+      "https://places.googleapis.com/v1/places:searchText",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": googleKey,
+          "X-Goog-FieldMask":
+            "places.id,places.displayName.text,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.rating,places.types",
+        },
+        body: JSON.stringify({
+          textQuery: searchText,
+          maxResultCount: Math.min(max, 20),
+        }),
+      },
     );
     if (!searchResp.ok) {
-      return json({ success: false, message: "Google Places search failed." }, 502);
+      const errText = (await searchResp.text()).slice(0, 400);
+      return json({ success: false, message: `Google Places search failed: ${errText}` }, 502);
     }
     const search = await searchResp.json();
-    if (search.status !== "OK" || !Array.isArray(search.results)) {
+    if (!Array.isArray(search.places)) {
       return json({
         success: false,
-        message: `Google error: ${String(search.status ?? "UNKNOWN")} — ${search.error_message ?? ""}`,
+        message: `Google error: ${String(search.error?.message ?? "UNKNOWN")}`,
       });
     }
 
     const created: number[] = [];
-    let approvedTokenReached = false;
-    for (const place of search.results.slice(0, max)) {
-      const detailResp = await fetch(
-        `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(
-          place.place_id,
-        )}&fields=name,formatted_phone_number,international_phone_number,website,formatted_address,url&key=${googleKey}`,
-      );
-      if (!detailResp.ok) continue;
-      const detail = await detailResp.json();
-      const d = detail.result ?? {};
-      const phone = normalizePhone(String(d.formatted_phone_number ?? d.international_phone_number ?? ""));
-
+    for (const place of search.places.slice(0, max)) {
+      const phone = normalizePhone(String(place.internationalPhoneNumber ?? ""));
       const { data: prospectId, error: insertError } = await supabase.rpc("create_prospect", {
         p_company_id: companyId,
-        p_name: cleanText(String(d.name ?? place.name ?? "Unknown")),
+        p_name: cleanText(String(place.displayName?.text ?? "Unknown")),
         p_phone: phone || null,
         p_email: null,
-        p_website: String(d.website ?? ""),
-        p_address: cleanText(String(d.formatted_address ?? place.formatted_address ?? "")),
+        p_website: String(place.websiteUri ?? ""),
+        p_address: cleanText(String(place.formattedAddress ?? "")),
         p_source: "google_places",
-        p_source_url: String(d.url ?? ""),
-        p_raw: { google_place_id: place.place_id, rating: place.rating ?? null, types: place.types ?? [] },
+        p_source_url: String(place.googleMapsUri ?? ""),
+        p_raw: { google_place_id: place.id ?? null, rating: place.rating ?? null, types: place.types ?? [] },
       });
       if (!insertError && prospectId) {
         created.push(1);
       }
     }
-    if (search.next_page_token && created.length >= max) {
-      approvedTokenReached = true;
-    }
     return json({
       success: true,
       created: created.length,
-      moreAvailable: approvedTokenReached,
       message: `Found and queued ${created.length} prospect(s) for review (source: Google Places).`,
     });
   }

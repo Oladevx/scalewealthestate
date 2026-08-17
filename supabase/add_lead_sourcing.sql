@@ -29,6 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_prospects_status ON public.prospects(status);
 ALTER TABLE public.prospects ENABLE ROW LEVEL SECURITY;
 
 -- Company members can view their queue
+DROP POLICY IF EXISTS prospects_select ON public.prospects;
 CREATE POLICY prospects_select ON public.prospects
   FOR SELECT TO authenticated
   USING (
@@ -37,6 +38,7 @@ CREATE POLICY prospects_select ON public.prospects
   );
 
 -- Admins can delete (reject = delete) or approve via function
+DROP POLICY IF EXISTS prospects_delete ON public.prospects;
 CREATE POLICY prospects_delete ON public.prospects
   FOR DELETE TO authenticated
   USING (
