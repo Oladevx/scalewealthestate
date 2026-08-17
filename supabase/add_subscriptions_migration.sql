@@ -5,7 +5,7 @@
 
 -- 1. Add subscription columns to the companies table
 ALTER TABLE public.companies 
-  ADD COLUMN IF NOT EXISTS subscription_tier TEXT NOT NULL DEFAULT 'basic' CHECK (subscription_tier IN ('basic', 'growth', 'enterprise')),
+  ADD COLUMN IF NOT EXISTS subscription_tier TEXT NOT NULL DEFAULT 'basic' CHECK (subscription_tier IN ('free', 'basic', 'starter', 'growth', 'enterprise')),
   ADD COLUMN IF NOT EXISTS subscription_status TEXT NOT NULL DEFAULT 'trialing' CHECK (subscription_status IN ('active', 'trialing', 'past_due', 'suspended')),
   ADD COLUMN IF NOT EXISTS subscription_expires_at TIMESTAMPTZ DEFAULT (now() + interval '14 days');
 
