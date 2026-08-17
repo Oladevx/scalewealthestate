@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:scalewealthestate/core/constants/app_colors.dart';
+import 'package:scalewealthestate/core/enums/enums.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/company_provider.dart';
 
