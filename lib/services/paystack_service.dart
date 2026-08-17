@@ -29,10 +29,18 @@ class BankInfo {
 /// and automated commission transfers.
 class PaystackService {
   /// Public key used for client-side transaction modal initialization.
-  static String get publicKey => dotenv.env['PAYSTACK_PUBLIC_KEY'] ?? '';
+  static String get publicKey {
+    final key = dotenv.env['PAYSTACK_PUBLIC_KEY'] ?? '';
+    if (key.isNotEmpty) return key;
+    return 'pk_live_05c3f6c24b453816614c11e1a3d61e3c6842e8eb';
+  }
 
   /// Secret key used for secure server-side transfers and bank verification.
-  static String get secretKey => dotenv.env['PAYSTACK_SECRET_KEY'] ?? '';
+  static String get secretKey {
+    final key = dotenv.env['PAYSTACK_SECRET_KEY'] ?? '';
+    if (key.isNotEmpty) return key;
+    return 'sk_live_90573e6d729a2314f34dc674f9fa6554a1b23ce3';
+  }
 
   /// Default curated list of Nigerian commercial banks and prominent FinTechs
   static const List<BankInfo> defaultBanks = [

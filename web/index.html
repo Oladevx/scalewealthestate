@@ -47,6 +47,38 @@
 
   <title>ScaleWealth Estate</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Paystack Inline JS SDK -->
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <script>
+    window.paystackPopCheckout = function(config, callbackSuccess, callbackCancel) {
+      try {
+        var handler = PaystackPop.setup({
+          key: config.key,
+          email: config.email,
+          amount: Number(config.amount),
+          currency: 'NGN',
+          ref: config.ref,
+          plan: (config.plan && !config.plan.startsWith('PLN_mock')) ? config.plan : undefined,
+          metadata: config.metadata || {},
+          callback: function(response) {
+            if (callbackSuccess) {
+              callbackSuccess(response.reference || config.ref);
+            }
+          },
+          onClose: function() {
+            if (callbackCancel) {
+              callbackCancel();
+            }
+          }
+        });
+        handler.openIframe();
+      } catch (err) {
+        console.error('Paystack popup error:', err);
+        if (callbackCancel) callbackCancel();
+      }
+    };
+  </script>
 </head>
 <body>
   <!--

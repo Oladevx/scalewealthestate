@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 
@@ -662,8 +663,37 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.pushNamed('adminSubscriptions');
+                },
+                icon: const Icon(Icons.payment, size: 20),
+                label: const Text('Pay Online via Paystack (Instant Activation)', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Row(
+              children: [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('OR MANUAL BANK TRANSFER', style: TextStyle(fontSize: 11, color: AppColors.textTertiary, fontWeight: FontWeight.bold)),
+                ),
+                Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 16),
             const Text(
-              'Thank you for upgrading! We are currently operating offline billing. To upgrade your subscription, please make a bank transfer to the following account:',
+              'To upgrade manually via bank transfer, send payment to the following company account:',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 20),

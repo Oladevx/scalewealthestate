@@ -322,4 +322,9 @@ class AuthNotifier extends Notifier<AuthState> {
       state = state.copyWith(company: company);
     }
   }
+
+  /// Alias for refreshProfile
+  Future<void> loadCurrentUser() async {
+    await refreshProfile();
+  }
 }
