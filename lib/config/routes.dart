@@ -205,7 +205,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ── Redirect to profile completion if details are missing ──
       final needName = profile.fullName == null || profile.fullName!.isEmpty;
       final needPhone = profile.phone == null || profile.phone!.isEmpty;
-      if (needName || needPhone) {
+      if ((needName || needPhone) && profile.role != UserRole.platformAdmin) {
         if (state.matchedLocation != '/profile-completion') {
           return '/profile-completion';
         }
