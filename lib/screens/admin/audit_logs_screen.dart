@@ -10,7 +10,7 @@ class AuditLogsScreen extends StatelessWidget {
     {
       'action': 'Subscription Plan Upgrade',
       'user': 'ScaleWealth Agency Admin',
-      'details': 'Upgraded portal subscription to Growth Plan (₦75,000 / month).',
+      'details': 'Upgraded portal subscription to Growth Plan (₦50,000 / month).',
       'timestamp': '2 hours ago',
       'icon': Icons.workspace_premium,
       'color': Colors.green,

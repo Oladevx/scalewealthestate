@@ -167,11 +167,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         double amount = 25000;
         String planCode = 'PLN_starter_25k';
         if (_selectedSubscriptionTier == 'growth') {
-          amount = 75000;
-          planCode = 'PLN_growth_75k';
+          amount = 50000;
+          planCode = 'PLN_growth_50k';
         } else if (_selectedSubscriptionTier == 'enterprise') {
-          amount = 200000;
-          planCode = 'PLN_enterprise_200k';
+          amount = 100000;
+          planCode = 'PLN_enterprise_100k';
         }
 
         try {
@@ -474,7 +474,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   const SizedBox(height: 12),
                   _SubscriptionPlanCard(
                     title: 'Growth Agency Plan',
-                    priceText: '₦75,000 / month',
+                    priceText: '₦50,000 / month',
                     limitsText: '25 Agents • 5,000 Leads Max',
                     featuresText: 'Bulk SMS & Bulk Email Tools, Staff Academy & Exams, Paystack Automation',
                     badgeText: 'MOST POPULAR (5,000 Leads)',
@@ -485,7 +485,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   const SizedBox(height: 12),
                   _SubscriptionPlanCard(
                     title: 'Enterprise Unlimited Plan',
-                    priceText: '₦200,000 / month',
+                    priceText: '₦100,000 / month',
                     limitsText: 'Unlimited Agents & Staff • Unlimited Leads',
                     featuresText: 'Custom White-Label Branding, Dedicated Support, Priority Infrastructure',
                     badgeText: 'Unlimited Leads',

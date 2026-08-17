@@ -120,6 +120,34 @@ Delete 9 test accounts created during verification (Dashboard → Authentication
   Paystack live secret (assume compromised — they were once committed)
 - SmartSMS token (`SMARTSMS_TOKEN` in env.txt) is empty
 
+## 2026-08-17 — NEW: Meta (Facebook/Instagram) Lead Ads integration
+Webhook-based lead sourcing (commit `2fffa93`). Includes:
+- `supabase/functions/meta-lead-webhook/index.ts` — Deno edge function:
+  GET verification (per-company verify token), HMAC signature check, Graph
+  API fetch of leadgen details, insert via `create_meta_lead` (dedup by phone)
+- `supabase/add_meta_lead_ads.sql` — companies columns (`meta_*`), unique index
+  on `meta_page_id`, anon column revokes, `create_meta_lead()` SECURITY DEFINER
+  function (guards company ownership; allows server context)
+- App: `MetaLeadsSettingsScreen` at `/admin/meta-leads` (sidebar → MARKETING),
+  Company model/provider support, `SupabaseService.rpc<T>()` passthrough,
+  "Test Pipeline" button inserting a sample lead
+
+TO DEPLOY (user side):
+1. Supabase SQL Editor: run `supabase/add_meta_lead_ads.sql`
+2. `supabase functions deploy meta-lead-webhook`
+3. (Optional global fallback) `supabase secrets set META_VERIFY_TOKEN=...` —
+   else per-company verify tokens (set in app UI) are used
+4. App → Marketing → Meta Lead Ads: set Page ID, App secret, Page access
+   token (leads_retrieval), verify token; Save; copy Webhook URL
+5. Meta (developers.facebook.com): App → Webhooks → Leadgen → Subscribe with
+   the URL + verify token; create Instant Form ads (Name/Phone/Email fields)
+6. Test: "Test Pipeline" button in the screen OR run a lead ad
+
+NOTE: The working tree also contains uncommitted parallel-session work
+(lead_import_screen, withdrawals, paystack_service, web PWA files, etc.) that
+was NOT committed here and must be committed separately, plus a new widget
+`digital_offer_modal.dart` / `pwa_install_prompt.dart`.
+
 ## Useful commands
 ```bash
 flutter analyze          # 0 issues

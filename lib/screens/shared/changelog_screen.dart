@@ -11,7 +11,7 @@ class ChangelogScreen extends StatelessWidget {
       'version': 'v2.4.0 (July 2026)',
       'date': 'July 24, 2026',
       'changes': [
-        'Paystack Automated Subscription Tiers (Starter ₦25k, Growth ₦75k, Enterprise ₦200k).',
+        'Paystack Automated Subscription Tiers (Starter ₦25k, Growth ₦50k, Enterprise ₦100k).',
         'Staff Scale Academy with interactive modules & 80% passing threshold exams.',
         'Bulk SMS (Termii API) and Bulk Email (Resend API) messaging broadcast tools.',
         'Plan lead limit capacity guards (Free 50, Starter 2,000, Growth 5,000, Enterprise Unlimited).',

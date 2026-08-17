@@ -238,7 +238,7 @@ class SubscriptionPlan {
   static const growth = SubscriptionPlan(
     tier: 'growth',
     name: 'Agency Growth',
-    price: 75000,
+    price: 50000,
     maxListings: 50,
     maxPartners: 25,
     maxLeadsPerMonth: 500,
@@ -255,7 +255,7 @@ class SubscriptionPlan {
   static const enterprise = SubscriptionPlan(
     tier: 'enterprise',
     name: 'Unlimited Scale',
-    price: 200000,
+    price: 100000,
     maxListings: 999999,
     maxPartners: 999999,
     maxLeadsPerMonth: 999999,
