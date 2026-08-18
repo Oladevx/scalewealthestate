@@ -13,6 +13,7 @@ Future<Map<String, dynamic>> openPaystackPopup({
   required String email,
   required int amountInKobo,
   required String reference,
+  String? planName,
   String? planCode,
 }) {
   final completer = Completer<Map<String, dynamic>>();
@@ -23,7 +24,7 @@ Future<Map<String, dynamic>> openPaystackPopup({
       'email': email,
       'amount': amountInKobo,
       'ref': reference,
-      'plan': (planCode != null && planCode.isNotEmpty && !planCode.startsWith('PLN_mock')) ? planCode : null,
+      'planName': planName ?? 'ScaleWealth Estate Plan',
     }.jsify();
 
     final onSuccess = ((JSAny? ref) {

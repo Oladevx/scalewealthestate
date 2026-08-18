@@ -42,7 +42,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
           email: email,
           amountInKobo: amountInKobo,
           reference: refCode,
-          planCode: planCode,
+          planName: planTitle,
         );
 
         if (result['success'] == true) {

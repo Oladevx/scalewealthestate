@@ -5,6 +5,7 @@ Future<Map<String, dynamic>> openPaystackPopup({
   required String email,
   required int amountInKobo,
   required String reference,
+  String? planName,
   String? planCode,
 }) async {
   return {
