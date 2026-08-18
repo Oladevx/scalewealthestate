@@ -50,12 +50,12 @@ class PropertyNotifier extends Notifier<PropertyState> {
     final authCompanyId = ref.watch(authProvider).profile?.companyId;
     final companyId = selectedCompanyId ?? authCompanyId ?? '';
 
-    if (_loadedCompanyId != companyId) {
+    if (_loadedCompanyId != companyId && companyId.isNotEmpty) {
       _loadedCompanyId = companyId;
       Future.microtask(() => loadProperties(companyId));
       return const PropertyState(isLoading: true);
     }
-    return state;
+    return const PropertyState();
   }
 
   Future<void> loadProperties(String companyId, {int page = 0, bool append = false, int pageSize = 25}) async {

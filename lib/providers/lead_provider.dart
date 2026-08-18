@@ -57,7 +57,7 @@ class LeadNotifier extends Notifier<LeadState> {
         Future.microtask(() => loadLeads());
         return const LeadState(isLoading: true);
       }
-      return state;
+      return const LeadState();
     } else {
       _loadedProfileId = null;
       return const LeadState();

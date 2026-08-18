@@ -58,7 +58,7 @@ class InspectionNotifier extends Notifier<InspectionState> {
         Future.microtask(() => loadInspections());
         return const InspectionState(isLoading: true);
       }
-      return state;
+      return const InspectionState();
     } else {
       _loadedProfileId = null;
       return const InspectionState();

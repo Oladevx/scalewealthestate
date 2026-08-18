@@ -54,7 +54,7 @@ class TransactionNotifier extends Notifier<TransactionState> {
       Future.microtask(() => loadTransactions(companyId));
       return const TransactionState(isLoading: true);
     }
-    return state;
+    return const TransactionState();
   }
 
   Future<void> loadTransactions(String companyId, {int page = 0, bool append = false, int pageSize = 25}) async {

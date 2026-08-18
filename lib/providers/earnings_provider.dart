@@ -63,7 +63,7 @@ class EarningsNotifier extends Notifier<EarningsState> {
         Future.microtask(() => loadEarnings());
         return const EarningsState(isLoading: true);
       }
-      return state;
+      return const EarningsState();
     } else {
       _loadedProfileId = null;
       return const EarningsState();

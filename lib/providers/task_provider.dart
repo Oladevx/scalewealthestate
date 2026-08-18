@@ -42,7 +42,7 @@ class TaskNotifier extends Notifier<TaskState> {
       Future.microtask(() => loadTasks(profile.id));
       return const TaskState(isLoading: true);
     }
-    return state;
+    return const TaskState();
   }
 
   Future<void> loadTasks(String userId) async {

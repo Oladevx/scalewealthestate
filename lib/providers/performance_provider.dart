@@ -43,7 +43,7 @@ class PerformanceNotifier extends Notifier<PerformanceState> {
         Future.microtask(() => loadBlockStats(companyId));
         return const PerformanceState(isLoading: true);
       }
-      return state;
+      return const PerformanceState();
     } else {
       _loadedCompanyId = null;
       return const PerformanceState();

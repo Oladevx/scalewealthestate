@@ -92,7 +92,7 @@ class PlatformNotifier extends Notifier<PlatformState> {
         Future.microtask(() => loadPlatformData());
         return const PlatformState(isLoading: true);
       }
-      return state;
+      return const PlatformState();
     } else {
       _loadedAdminId = null;
       return const PlatformState();

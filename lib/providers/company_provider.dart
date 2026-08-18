@@ -60,7 +60,7 @@ class CompanyNotifier extends Notifier<CompanyState> {
         Future.microtask(() => loadCompany(companyId));
         return const CompanyState(isLoading: true);
       }
-      return state;
+      return const CompanyState();
     } else {
       _loadedCompanyId = null;
       return const CompanyState();

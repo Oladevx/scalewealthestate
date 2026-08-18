@@ -55,7 +55,7 @@ class NotificationNotifier extends Notifier<NotificationState> {
         });
         return const NotificationState(isLoading: true);
       }
-      return state;
+      return const NotificationState();
     } else {
       if (_subscribedUserId != null) {
         _subscribedUserId = null;

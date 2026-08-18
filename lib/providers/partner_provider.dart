@@ -57,7 +57,7 @@ class PartnerNotifier extends Notifier<PartnerState> {
         Future.microtask(() => loadPartners(companyId));
         return const PartnerState(isLoading: true);
       }
-      return state;
+      return const PartnerState();
     } else {
       _loadedCompanyId = null;
       return const PartnerState();

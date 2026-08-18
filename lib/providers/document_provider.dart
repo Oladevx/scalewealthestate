@@ -46,7 +46,7 @@ class DocumentNotifier extends Notifier<DocumentState> {
         Future.microtask(() => loadDocuments());
         return const DocumentState(isLoading: true);
       }
-      return state;
+      return const DocumentState();
     } else {
       _loadedCompanyId = null;
       return const DocumentState();

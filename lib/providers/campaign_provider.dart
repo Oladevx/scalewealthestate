@@ -44,7 +44,7 @@ class CampaignNotifier extends Notifier<CampaignState> {
         Future.microtask(() => loadCampaigns(companyId));
         return const CampaignState(isLoading: true);
       }
-      return state;
+      return const CampaignState();
     } else {
       _loadedCompanyId = null;
       return const CampaignState();
