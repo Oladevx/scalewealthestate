@@ -15,6 +15,8 @@ import 'package:scalewealthestate/providers/earnings_provider.dart';
 import 'package:scalewealthestate/providers/document_provider.dart';
 import 'package:scalewealthestate/providers/transaction_provider.dart';
 import 'package:scalewealthestate/widgets/contact_action_bar.dart';
+import 'package:scalewealthestate/providers/company_provider.dart';
+import 'package:scalewealthestate/widgets/whatsapp_qualifier_modal.dart';
 
 class LeadDetailScreen extends ConsumerStatefulWidget {
   final String leadId;
@@ -419,6 +421,75 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                   ContactActionBar(
                     phone: lead.buyerPhone,
                     email: lead.buyerEmail,
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ── SPEED-TO-LEAD WHATSAPP QUALIFIER CARD ──
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF25D366).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF25D366).withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF25D366),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Speed-to-Lead Qualifier',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                              ),
+                              Text(
+                                'Dispatch brochure, budget check & inspection pass in 1 click.',
+                                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF25D366),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            elevation: 0,
+                          ),
+                          icon: const Icon(Icons.chat_bubble_rounded, size: 15),
+                          label: const Text('Open Funnels', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          onPressed: () {
+                            final company = ref.read(companyProvider).company;
+                            WhatsAppQualifierModal.show(
+                              context,
+                              lead: lead,
+                              property: property,
+                              companyName: company?.name ?? 'ScaleWealth Estate',
+                              onMessageDispatched: () {
+                                if (lead.stage == LeadStage.newLead) {
+                                  ref.read(leadProvider.notifier).updateStage(
+                                        lead.id,
+                                        LeadStage.contacted,
+                                        notes: 'Contacted via WhatsApp Speed-to-Lead Qualifier',
+                                      );
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   const Divider(height: 1),
