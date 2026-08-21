@@ -14,6 +14,7 @@ import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/property_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 import 'package:scalewealthestate/core/utils/seo_helper.dart';
+import 'package:scalewealthestate/widgets/plot_allocation_widget.dart';
 
 class PropertyDetailScreen extends ConsumerStatefulWidget {
   final String propertyId;
@@ -603,6 +604,13 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                     ),
                     const SizedBox(height: 24),
                   ],
+
+                  // ── INTERACTIVE ESTATE PLOT LAYOUT GRID ──
+                  PlotAllocationWidget(
+                    propertyTitle: property.title,
+                    basePrice: property.price,
+                  ),
+                  const SizedBox(height: 28),
 
                   // Description Header
                   Text(
