@@ -8,6 +8,7 @@ import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/company_provider.dart';
 import 'package:scalewealthestate/providers/dashboard_provider.dart';
 import 'package:scalewealthestate/providers/notification_provider.dart';
+import 'package:scalewealthestate/widgets/realtor_leaderboard_widget.dart';
 
 class PartnerDashboardScreen extends ConsumerWidget {
   const PartnerDashboardScreen({super.key});
@@ -230,6 +231,13 @@ class PartnerDashboardScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 28),
+
+                // ── REALTOR RANK, LEADERBOARD & 2-TIER NETWORK ──
+                RealtorLeaderboardWidget(
+                  personalSales: dashboardState.partnerTotalEarned * 15.0, // Calculated total deal sales volume
+                  referralCode: profile?.referralCode ?? 'SWE-PARTNER',
                 ),
                 const SizedBox(height: 28),
 
