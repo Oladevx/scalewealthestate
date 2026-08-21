@@ -60,20 +60,22 @@ class Company {
 
   factory Company.fromJson(Map<String, dynamic> json) {
     return Company(
-      id: json['id'] as String,
-      name: json['name'] as String,
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Unnamed Agency',
       logoUrl: json['logo_url'] as String?,
       email: json['email'] as String?,
       phone: json['phone'] as String?,
       address: json['address'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
       subscriptionTier: (json['subscription_tier'] as String?) ?? 'free',
       subscriptionStatus: (json['subscription_status'] as String?) ?? 'trialing',
       subscriptionExpiresAt: json['subscription_expires_at'] != null
-          ? DateTime.parse(json['subscription_expires_at'] as String)
+          ? DateTime.tryParse(json['subscription_expires_at'].toString())
           : null,
       isHidden: (json['is_hidden'] as bool?) ?? false,
-      customLeadLimit: json['custom_lead_limit'] as int?,
+      customLeadLimit: (json['custom_lead_limit'] as num?)?.toInt(),
       fbPixelId: json['fb_pixel_id'] as String?,
       fbCapiToken: json['fb_capi_token'] as String?,
       lpModuleEnabled: (json['lp_module_enabled'] as bool?) ?? true,

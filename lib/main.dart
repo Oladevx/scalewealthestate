@@ -8,6 +8,7 @@ import 'package:scalewealthestate/config/supabase_config.dart';
 import 'package:scalewealthestate/config/routes.dart';
 import 'package:scalewealthestate/core/theme/app_theme.dart';
 import 'package:scalewealthestate/core/constants/app_strings.dart';
+import 'package:scalewealthestate/utils/web_reload_helper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -124,7 +125,9 @@ class _AppErrorView extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  reloadWebApp();
+                },
                 icon: const Icon(Icons.refresh, size: 18),
                 label: const Text('Reload the page to try again'),
                 style: OutlinedButton.styleFrom(

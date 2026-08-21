@@ -33,18 +33,20 @@ class Commission {
 
   factory Commission.fromJson(Map<String, dynamic> json) {
     return Commission(
-      id: json['id'] as String,
-      companyId: json['company_id'] as String,
+      id: json['id']?.toString() ?? '',
+      companyId: json['company_id']?.toString() ?? '',
       leadId: json['lead_id'] as String?,
       partnerId: json['partner_id'] as String?,
       propertyId: json['property_id'] as String?,
-      salePrice: (json['sale_price'] as num).toDouble(),
+      salePrice: (json['sale_price'] as num?)?.toDouble() ?? 0.0,
       commissionRate: json['commission_rate'] != null ? (json['commission_rate'] as num).toDouble() : null,
-      commissionAmount: (json['commission_amount'] as num).toDouble(),
-      status: CommissionStatus.fromString(json['status'] as String),
+      commissionAmount: (json['commission_amount'] as num?)?.toDouble() ?? 0.0,
+      status: CommissionStatus.fromString(json['status']?.toString() ?? 'pending'),
       approvedBy: json['approved_by'] as String?,
-      approvedAt: json['approved_at'] != null ? DateTime.parse(json['approved_at'] as String) : null,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      approvedAt: json['approved_at'] != null ? DateTime.tryParse(json['approved_at'].toString()) : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 

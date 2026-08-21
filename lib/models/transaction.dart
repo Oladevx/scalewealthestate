@@ -25,12 +25,14 @@ class PaymentRecord {
 
   factory PaymentRecord.fromJson(Map<String, dynamic> json) {
     return PaymentRecord(
-      id: json['id'] as String,
+      id: json['id']?.toString() ?? '',
       transactionId: json['transaction_id'] as String? ?? '',
-      amount: (json['amount'] as num).toDouble(),
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       paymentMethod: json['payment_method'] as String? ?? 'bank_transfer',
       reference: json['reference'] as String?,
-      paymentDate: json['payment_date'] != null ? DateTime.parse(json['payment_date'] as String) : DateTime.now(),
+      paymentDate: json['payment_date'] != null
+          ? DateTime.tryParse(json['payment_date'].toString()) ?? DateTime.now()
+          : DateTime.now(),
       verifiedBy: json['verified_by'] as String?,
       receiptUrl: json['receipt_url'] as String?,
     );
@@ -69,29 +71,26 @@ class Transaction {
   final DateTime? completionDate;
   final String? notes;
   final List<PaymentRecord> payments;
-
-  // Legacy wallet fields for backward compatibility
   final String? commissionId;
   final TransactionType type;
   final double? balanceAfter;
   final String? description;
-
   final DateTime createdAt;
   final DateTime updatedAt;
 
   const Transaction({
     required this.id,
     required this.companyId,
-    this.leadId = '',
-    this.propertyId = '',
+    required this.leadId,
+    required this.propertyId,
     this.buyerId,
     this.partnerId,
     this.assignedAgentId,
-    this.status = TransactionStatus.offerMade,
+    required this.status,
     required this.agreedPrice,
     this.depositAmount = 0.0,
-    this.totalPaid = 0.0,
-    this.balanceDue = 0.0,
+    required this.totalPaid,
+    required this.balanceDue,
     this.offerDate,
     this.acceptanceDate,
     this.completionDate,
@@ -108,18 +107,20 @@ class Transaction {
   double get amount => agreedPrice;
 
   factory Transaction.fromJson(Map<String, dynamic> json) {
-    final agreed = (json['agreed_price'] ?? json['amount'] ?? 0.0 as num).toDouble();
-    final paid = (json['total_paid'] ?? 0.0 as num).toDouble();
-    final due = (json['balance_due'] ?? (agreed - paid) as num).toDouble();
+    var paymentsList = <PaymentRecord>[];
+    if (json['payments'] != null && json['payments'] is List) {
+      paymentsList = (json['payments'] as List)
+          .map((p) => PaymentRecord.fromJson(p as Map<String, dynamic>))
+          .toList();
+    }
 
-    final rawPayments = json['payments'] as List?;
-    final paymentsList = rawPayments != null
-        ? rawPayments.map((p) => PaymentRecord.fromJson(Map<String, dynamic>.from(p as Map))).toList()
-        : <PaymentRecord>[];
+    final agreed = (json['agreed_price'] as num? ?? json['amount'] as num? ?? 0.0).toDouble();
+    final paid = (json['total_paid'] as num? ?? (json['type'] == 'debit' ? 0.0 : agreed)).toDouble();
+    final due = (json['balance_due'] as num? ?? (agreed - paid)).toDouble();
 
     return Transaction(
-      id: json['id'] as String,
-      companyId: json['company_id'] as String,
+      id: json['id']?.toString() ?? '',
+      companyId: json['company_id']?.toString() ?? '',
       leadId: json['lead_id'] as String? ?? '',
       propertyId: json['property_id'] as String? ?? '',
       buyerId: json['buyer_id'] as String?,
@@ -130,17 +131,21 @@ class Transaction {
       depositAmount: (json['deposit_amount'] as num? ?? 0.0).toDouble(),
       totalPaid: paid,
       balanceDue: due,
-      offerDate: json['offer_date'] != null ? DateTime.parse(json['offer_date'] as String) : null,
-      acceptanceDate: json['acceptance_date'] != null ? DateTime.parse(json['acceptance_date'] as String) : null,
-      completionDate: json['completion_date'] != null ? DateTime.parse(json['completion_date'] as String) : null,
+      offerDate: json['offer_date'] != null ? DateTime.tryParse(json['offer_date'].toString()) : null,
+      acceptanceDate: json['acceptance_date'] != null ? DateTime.tryParse(json['acceptance_date'].toString()) : null,
+      completionDate: json['completion_date'] != null ? DateTime.tryParse(json['completion_date'].toString()) : null,
       notes: json['notes'] as String?,
       payments: paymentsList,
       commissionId: json['commission_id'] as String?,
       type: TransactionType.fromString(json['type'] as String? ?? 'credit'),
-      balanceAfter: json['balance_after'] != null ? (json['balance_after'] as num).toDouble() : null,
+      balanceAfter: (json['balance_after'] as num?)?.toDouble(),
       description: json['description'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String? ?? DateTime.now().toIso8601String()),
-      updatedAt: DateTime.parse(json['updated_at'] as String? ?? DateTime.now().toIso8601String()),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 

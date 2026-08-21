@@ -48,17 +48,19 @@ class Inspection {
 
   factory Inspection.fromJson(Map<String, dynamic> json) {
     return Inspection(
-      id: json['id'] as String,
-      companyId: json['company_id'] as String,
+      id: json['id']?.toString() ?? '',
+      companyId: json['company_id']?.toString() ?? '',
       propertyId: json['property_id'] as String?,
       leadId: json['lead_id'] as String?,
       buyerId: json['buyer_id'] as String?,
       partnerId: json['partner_id'] as String?,
-      scheduledDate: json['scheduled_date'] as String,
-      scheduledTime: json['scheduled_time'] as String,
-      status: InspectionStatus.fromString(json['status'] as String),
+      scheduledDate: json['scheduled_date']?.toString() ?? '',
+      scheduledTime: json['scheduled_time']?.toString() ?? '',
+      status: InspectionStatus.fromString(json['status']?.toString() ?? 'scheduled'),
       notes: json['notes'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 

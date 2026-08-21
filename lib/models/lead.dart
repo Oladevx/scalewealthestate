@@ -47,25 +47,33 @@ class Lead {
 
   factory Lead.fromJson(Map<String, dynamic> json) {
     return Lead(
-      id: json['id'] as String,
-      companyId: json['company_id'] as String,
+      id: json['id']?.toString() ?? '',
+      companyId: json['company_id']?.toString() ?? '',
       propertyId: json['property_id'] as String?,
       partnerId: json['partner_id'] as String?,
       buyerId: json['buyer_id'] as String?,
-      buyerName: json['buyer_name'] as String,
-      buyerPhone: json['buyer_phone'] as String,
+      buyerName: json['buyer_name']?.toString() ?? 'Unnamed Lead',
+      buyerPhone: json['buyer_phone']?.toString() ?? '',
       buyerEmail: json['buyer_email'] as String?,
       sourceChannel: json['source_channel'] as String? ?? 'whatsapp',
-      stage: LeadStage.fromString(json['stage'] as String),
+      stage: LeadStage.fromString(json['stage']?.toString() ?? 'new_lead'),
       notes: json['notes'] as String?,
       assignedAgentId: json['assigned_agent_id'] as String?,
       leadFingerprint: json['lead_fingerprint'] as String?,
       campaignId: json['campaign_id'] as String?,
       intentScore: json['intent_score'] as String? ?? 'Cold',
-      engagementSignals: json['engagement_signals'] as Map<String, dynamic>? ?? {},
-      firstResponseAt: json['first_response_at'] != null ? DateTime.parse(json['first_response_at'] as String) : null,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      engagementSignals: json['engagement_signals'] is Map
+          ? Map<String, dynamic>.from(json['engagement_signals'] as Map)
+          : {},
+      firstResponseAt: json['first_response_at'] != null
+          ? DateTime.tryParse(json['first_response_at'].toString())
+          : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 

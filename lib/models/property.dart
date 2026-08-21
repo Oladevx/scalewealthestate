@@ -66,14 +66,14 @@ class Property {
 
   factory Property.fromJson(Map<String, dynamic> json) {
     return Property(
-      id: json['id'] as String,
-      companyId: json['company_id'] as String,
-      title: json['title'] as String,
+      id: json['id']?.toString() ?? '',
+      companyId: json['company_id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Untitled Property',
       description: json['description'] as String?,
       location: json['location'] as String?,
-      price: (json['price'] as num).toDouble(),
-      status: PropertyStatus.fromString(json['status'] as String),
-      images: List<String>.from(json['images'] ?? []),
+      price: (json['price'] as num?)?.toDouble() ?? 0.0,
+      status: PropertyStatus.fromString(json['status']?.toString() ?? 'available'),
+      images: json['images'] is List ? List<String>.from((json['images'] as List).map((e) => e.toString())) : [],
       videoUrl: json['video_url'] as String?,
       assignedPartnerId: json['assigned_partner_id'] as String?,
       createdBy: json['created_by'] as String?,
@@ -81,18 +81,22 @@ class Property {
       commissionValue: (json['commission_value'] as num? ?? 5.0).toDouble(),
       targetAudience: json['target_audience'] as String?,
       propertyType: PropertyType.fromString(json['property_type'] as String?),
-      bedrooms: json['bedrooms'] as int?,
-      bathrooms: json['bathrooms'] as int?,
+      bedrooms: (json['bedrooms'] as num?)?.toInt(),
+      bathrooms: (json['bathrooms'] as num?)?.toInt(),
       landSizeSquareMeters: (json['land_size_square_meters'] as num?)?.toDouble(),
       buildingSizeSquareMeters: (json['building_size_square_meters'] as num?)?.toDouble(),
-      amenities: List<String>.from(json['amenities'] ?? []),
+      amenities: json['amenities'] is List ? List<String>.from((json['amenities'] as List).map((e) => e.toString())) : [],
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       floorPlan: json['floor_plan'] as String?,
-      yearBuilt: json['year_built'] as int?,
-      parkingSpaces: json['parking_spaces'] as int?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      yearBuilt: (json['year_built'] as num?)?.toInt(),
+      parkingSpaces: (json['parking_spaces'] as num?)?.toInt(),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString()) ?? DateTime.now()
+          : DateTime.now(),
     );
   }
 
