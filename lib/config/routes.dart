@@ -152,8 +152,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         const FlutterSecureStorage().write(key: 'last_referral_property_id', value: propId).ignore();
       }
 
-      // ── While auth is loading, show a branded loading screen ──
-      if (authState.isLoading) {
+      // ── While auth is loading on initial boot / login, show branded loading screen ──
+      if (authState.isLoading && !authState.isAuthenticated) {
         // Don't redirect if already on the loading screen or on auth pages
         return isAuthLoading ? null : '/auth-loading';
       }

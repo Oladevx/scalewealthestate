@@ -66,7 +66,7 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   /// Fetches the user profile, guarded by [_activeFetch] to prevent duplicates.
-  Future<void> _fetchProfile(String userId) async {
+  Future<void> _fetchProfile(String userId, {bool showLoading = true}) async {
     if (_activeFetch != null && !_activeFetch!.isCompleted) {
       await _activeFetch!.future;
       return;
@@ -75,7 +75,9 @@ class AuthNotifier extends Notifier<AuthState> {
     final completer = Completer<void>();
     _activeFetch = completer;
 
-    state = state.copyWith(isLoading: true);
+    if (showLoading && !state.isAuthenticated) {
+      state = state.copyWith(isLoading: true);
+    }
 
     try {
       Profile? profile;
@@ -254,7 +256,7 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<void> refreshProfile() async {
     final currentUser = _client.auth.currentUser;
     if (currentUser != null) {
-      await _fetchProfile(currentUser.id);
+      await _fetchProfile(currentUser.id, showLoading: false);
     }
   }
 
@@ -271,7 +273,6 @@ class AuthNotifier extends Notifier<AuthState> {
     final profile = state.profile;
     if (profile == null) return false;
 
-    state = state.copyWith(isLoading: true);
     try {
       String? newAvatarUrl = profile.avatarUrl;
 
@@ -298,10 +299,8 @@ class AuthNotifier extends Notifier<AuthState> {
 
       final updatedData = await _supabaseService.update('profiles', profile.id, updateMap);
 
-      state = AuthState(
+      state = state.copyWith(
         profile: Profile.fromJson(updatedData),
-        company: state.company,
-        isAuthenticated: true,
         isLoading: false,
       );
       return true;
