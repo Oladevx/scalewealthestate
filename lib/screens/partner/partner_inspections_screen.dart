@@ -8,6 +8,8 @@ import 'package:scalewealthestate/models/models.dart';
 import 'package:scalewealthestate/providers/inspection_provider.dart';
 import 'package:scalewealthestate/providers/lead_provider.dart';
 import 'package:scalewealthestate/providers/property_provider.dart';
+import 'package:scalewealthestate/providers/company_provider.dart';
+import 'package:scalewealthestate/widgets/diaspora_trust_vault_modal.dart';
 
 class PartnerInspectionsScreen extends ConsumerStatefulWidget {
   const PartnerInspectionsScreen({super.key});
@@ -317,6 +319,32 @@ class _PartnerInspectionsScreenState extends ConsumerState<PartnerInspectionsScr
               ),
             ),
           ],
+          const SizedBox(height: 14),
+
+          // ── DIASPORA TRUST VAULT ACTION BUTTON ──
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                foregroundColor: const Color(0xFF0F172A),
+                side: BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: const Icon(Icons.verified_user_rounded, color: Color(0xFF059669), size: 16),
+              label: const Text('Open Diaspora Trust Vault & GPS Dossier', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              onPressed: () {
+                final company = ref.read(companyProvider).company;
+                DiasporaTrustVaultModal.show(
+                  context,
+                  inspection: inspection,
+                  property: property,
+                  lead: lead,
+                  companyName: company?.name ?? 'ScaleWealth Estate',
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
