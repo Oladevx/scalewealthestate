@@ -978,12 +978,43 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 /// Premium branded loading screen shown during auth state transitions.
-/// Prevents the blank screen that users see when logging in.
-class _AuthLoadingScreen extends StatelessWidget {
+/// Prevents the blank screen that users see when logging in, with auto-recovery.
+class _AuthLoadingScreen extends ConsumerStatefulWidget {
   const _AuthLoadingScreen();
 
   @override
+  ConsumerState<_AuthLoadingScreen> createState() => _AuthLoadingScreenState();
+}
+
+class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Safety auto-redirect fallback so user is NEVER stuck on loading screen
+    Future.delayed(const Duration(milliseconds: 2500), () {
+      if (mounted) {
+        final authState = ref.read(authProvider);
+        if (authState.isAuthenticated && authState.profile != null) {
+          context.go(_getDefaultRouteForRole(authState.profile!.role));
+        } else if (!authState.isLoading) {
+          context.go('/login');
+        }
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (!next.isLoading) {
+        if (next.isAuthenticated && next.profile != null) {
+          context.go(_getDefaultRouteForRole(next.profile!.role));
+        } else {
+          context.go('/login');
+        }
+      }
+    });
+
     return Scaffold(
       backgroundColor: const Color(0xFF1A1A2E),
       body: Center(
@@ -1002,31 +1033,34 @@ class _AuthLoadingScreen extends StatelessWidget {
                 );
               },
               child: Container(
-                width: 90,
-                height: 90,
+                width: 100,
+                height: 100,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF10B981), Color(0xFF34D399)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                      color: Colors.black.withValues(alpha: 0.3),
                       blurRadius: 30,
                       offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                child: Center(
-                  child: Text(
-                    'SW',
-                    style: GoogleFonts.outfit(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: 2,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Image.asset(
+                    'assets/logo.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF34D399)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.business_rounded, color: Colors.white, size: 40),
+                      ),
                     ),
                   ),
                 ),
@@ -1052,6 +1086,20 @@ class _AuthLoadingScreen extends StatelessWidget {
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
                 color: Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // ── Manual escape hatch ──
+            TextButton(
+              onPressed: () => context.go('/login'),
+              child: Text(
+                'Taking too long? Tap to Login',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.5),
+                  decoration: TextDecoration.underline,
+                ),
               ),
             ),
           ],
