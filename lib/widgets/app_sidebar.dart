@@ -148,7 +148,10 @@ class AppSidebar extends ConsumerWidget {
                         : null,
                   ),
                   child: company?.logoUrl == null
-                      ? const Icon(Icons.business_rounded, size: 20, color: AppColors.accent)
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset('assets/logo.png', fit: BoxFit.contain),
+                        )
                       : null,
                 ),
                 const SizedBox(width: 12),

@@ -236,29 +236,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildBrandHeader(ThemeData theme) {
     return Column(
       children: [
-        // App logo with premium gradient
+        // App logo
         Container(
-          width: 80,
-          height: 80,
+          width: 90,
+          height: 90,
           decoration: BoxDecoration(
-            gradient: AppColors.dashboardHeaderGradient,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: AppColors.accent.withValues(alpha: 0.3),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: Center(
-            child: Text(
-              'SW',
-              style: GoogleFonts.outfit(
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-                color: AppColors.textOnAccent,
-                letterSpacing: 2,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.asset(
+              'assets/logo.png',
+              width: 90,
+              height: 90,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => Container(
+                decoration: const BoxDecoration(
+                  gradient: AppColors.dashboardHeaderGradient,
+                ),
+                child: Center(
+                  child: Text(
+                    'SW',
+                    style: GoogleFonts.outfit(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textOnAccent,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
