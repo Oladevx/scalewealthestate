@@ -96,7 +96,12 @@
         }
       });
     }
+    if ('caches' in window) {
+      caches.keys().then(function(names) {
+        for (var name of names) caches.delete(name);
+      });
+    }
   </script>
-  <script src="flutter_bootstrap.js?v=20260818v2" async></script>
+  <script src="flutter_bootstrap.js?v=20260821v3" async></script>
 </body>
 </html>

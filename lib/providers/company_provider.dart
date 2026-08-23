@@ -29,10 +29,9 @@ class CompanyState {
 
 class SelectedCompanyIdNotifier extends Notifier<String?> {
   @override
-  String? build() {
-    final authState = ref.watch(authProvider);
-    return authState.profile?.companyId;
-  }
+  String? build() => null;
+
+  void select(String? id) => state = id;
 
   @override
   set state(String? value) {

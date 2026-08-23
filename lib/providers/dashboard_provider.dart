@@ -143,11 +143,12 @@ class ActivityLog {
 class DashboardNotifier extends Notifier<DashboardState> {
   @override
   DashboardState build() {
-    final authState = ref.watch(authProvider);
-    final profile = authState.profile;
-    if (profile == null) {
-      return const DashboardState();
-    }
+    try {
+      final authState = ref.watch(authProvider);
+      final profile = authState.profile;
+      if (profile == null) {
+        return const DashboardState();
+      }
 
     final propertiesState = ref.watch(propertyProvider);
     final partnersState = ref.watch(partnerProvider);
@@ -323,27 +324,30 @@ class DashboardNotifier extends Notifier<DashboardState> {
     // Available properties count
     final buyerAvailablePropertiesCount = properties.where((p) => p.status == PropertyStatus.available).length;
 
-    return DashboardState(
-      totalProperties: totalProperties,
-      activePartners: activePartners,
-      totalLeads: totalLeads,
-      conversionRate: conversionRate,
-      totalSalesValue: totalSalesValue,
-      commissionLiabilities: commissionLiabilities,
-      leadStageDistribution: leadStageDistribution,
-      topPartners: topPartners,
-      recentActivities: limitedActivities,
-      partnerTotalLeads: partnerTotalLeads,
-      partnerActiveDeals: partnerActiveDeals,
-      partnerTotalEarned: partnerTotalEarned,
-      partnerAvailableBalance: partnerAvailableBalance,
-      partnerLeadsOverTime: partnerLeadsOverTime,
-      partnerRecentLeads: partnerRecentLeads,
-      buyerUpcomingInspections: buyerUpcomingInspections,
-      buyerAvailablePropertiesCount: buyerAvailablePropertiesCount,
-      isLoading: isLoading,
-      errorMessage: errorMessage,
-    );
+      return DashboardState(
+        totalProperties: totalProperties,
+        activePartners: activePartners,
+        totalLeads: totalLeads,
+        conversionRate: conversionRate,
+        totalSalesValue: totalSalesValue,
+        commissionLiabilities: commissionLiabilities,
+        leadStageDistribution: leadStageDistribution,
+        topPartners: topPartners,
+        recentActivities: limitedActivities,
+        partnerTotalLeads: partnerTotalLeads,
+        partnerActiveDeals: partnerActiveDeals,
+        partnerTotalEarned: partnerTotalEarned,
+        partnerAvailableBalance: partnerAvailableBalance,
+        partnerLeadsOverTime: partnerLeadsOverTime,
+        partnerRecentLeads: partnerRecentLeads,
+        buyerUpcomingInspections: buyerUpcomingInspections,
+        buyerAvailablePropertiesCount: buyerAvailablePropertiesCount,
+        isLoading: isLoading,
+        errorMessage: errorMessage,
+      );
+    } catch (e) {
+      return const DashboardState(isLoading: false);
+    }
   }
 
   /// Fetches pre-aggregated dashboard metrics directly from the server-side PostgreSQL RPC function.
