@@ -14,4 +14,5 @@ export 'landing_page_variant.dart';
 export 'message_template.dart';
 export 'task.dart';
 export 'lead_activity.dart';
+export 'attendance_record.dart';
 

@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:scalewealthestate/config/supabase_config.dart';
@@ -893,7 +894,151 @@ class SupabaseService {
       return [];
     }
   }
+
+  // ==============================================================================
+  // STAFF ATTENDANCE & ANTI-CHEAT CLOCK-IN/OUT
+  // ==============================================================================
+
+  /// Fetches today's active or latest attendance session for the specified user.
+  Future<AttendanceRecord?> getTodayAttendance(String userId) async {
+    try {
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final response = await _client
+          .from('staff_attendance')
+          .select('*, profiles:user_id(full_name, email, role)')
+          .eq('user_id', userId)
+          .eq('work_date', todayStr)
+          .order('clock_in_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+
+      if (response == null) return null;
+      return AttendanceRecord.fromJson(Map<String, dynamic>.from(response as Map));
+    } catch (e) {
+      debugPrint('Error getting today attendance: $e');
+      return null;
+    }
+  }
+
+  /// Clocks in staff member for duty.
+  Future<AttendanceRecord> clockInStaff({
+    required String userId,
+    required String companyId,
+    required String workMode,
+    String? propertyId,
+    String? propertyName,
+    double? lat,
+    double? lng,
+    String? locationName,
+  }) async {
+    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final payload = {
+      'user_id': userId,
+      'company_id': companyId,
+      'work_date': todayStr,
+      'work_mode': workMode,
+      'status': 'clocked_in',
+      if (propertyId != null && propertyId.isNotEmpty) 'property_id': propertyId,
+      if (propertyName != null && propertyName.isNotEmpty) 'property_name': propertyName,
+      if (lat != null) 'location_lat': lat,
+      if (lng != null) 'location_lng': lng,
+      if (locationName != null && locationName.isNotEmpty) 'location_name': locationName,
+    };
+
+    final response = await _client
+        .from('staff_attendance')
+        .insert(payload)
+        .select('*, profiles:user_id(full_name, email, role)')
+        .single();
+
+    return AttendanceRecord.fromJson(Map<String, dynamic>.from(response as Map));
+  }
+
+  /// Clocks out staff member and updates accomplishment notes and coordinates.
+  Future<AttendanceRecord> clockOutStaff({
+    required String attendanceId,
+    required String notes,
+    double? lat,
+    double? lng,
+    String? locationName,
+  }) async {
+    final payload = {
+      'clock_out_at': DateTime.now().toIso8601String(),
+      'status': 'clocked_out',
+      'notes': notes,
+      if (lat != null) 'clock_out_lat': lat,
+      if (lng != null) 'clock_out_lng': lng,
+      if (locationName != null && locationName.isNotEmpty) 'clock_out_location_name': locationName,
+    };
+
+    final response = await _client
+        .from('staff_attendance')
+        .update(payload)
+        .eq('id', attendanceId)
+        .select('*, profiles:user_id(full_name, email, role)')
+        .single();
+
+    return AttendanceRecord.fromJson(Map<String, dynamic>.from(response as Map));
+  }
+
+  /// Fetches agency-wide staff attendance for a given calendar date.
+  Future<List<AttendanceRecord>> getCompanyAttendanceForDate(String companyId, DateTime date) async {
+    try {
+      final dateStr = DateFormat('yyyy-MM-dd').format(date);
+      final response = await _client
+          .from('staff_attendance')
+          .select('*, profiles:user_id(full_name, email, role)')
+          .eq('company_id', companyId)
+          .eq('work_date', dateStr)
+          .order('clock_in_at', ascending: true);
+
+      final list = response as List;
+      return list.map((json) => AttendanceRecord.fromJson(Map<String, dynamic>.from(json as Map))).toList();
+    } catch (e) {
+      debugPrint('Error getting company attendance for date: $e');
+      return [];
+    }
+  }
+
+  /// Fetches individual staff member's attendance history.
+  Future<List<AttendanceRecord>> getStaffAttendanceHistory(String userId, {int limit = 30}) async {
+    try {
+      final response = await _client
+          .from('staff_attendance')
+          .select('*, profiles:user_id(full_name, email, role)')
+          .eq('user_id', userId)
+          .order('work_date', ascending: false)
+          .order('clock_in_at', ascending: false)
+          .limit(limit);
+
+      final list = response as List;
+      return list.map((json) => AttendanceRecord.fromJson(Map<String, dynamic>.from(json as Map))).toList();
+    } catch (e) {
+      debugPrint('Error getting staff attendance history: $e');
+      return [];
+    }
+  }
+
+  /// Fetches all staff members (marketers, managers, admins) for a company.
+  Future<List<Profile>> getCompanyStaff(String companyId) async {
+    try {
+      final response = await _client
+          .from('profiles')
+          .select()
+          .eq('company_id', companyId)
+          .inFilter('role', ['marketer', 'manager', 'admin'])
+          .order('full_name', ascending: true);
+
+      final list = response as List;
+      return list.map((json) => Profile.fromJson(Map<String, dynamic>.from(json as Map))).toList();
+    } catch (e) {
+      debugPrint('Error getting company staff: $e');
+      return [];
+    }
+  }
 }
+
+
 
 
 

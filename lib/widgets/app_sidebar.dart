@@ -41,7 +41,7 @@ class AppSidebar extends ConsumerWidget {
       title: 'PEOPLE',
       items: [
         NavItem(label: 'Partners', icon: Icons.handshake_outlined, route: '/admin/partners'),
-        NavItem(label: 'Staff Invite', icon: Icons.person_add_outlined, route: '/admin/invite-staff'),
+        NavItem(label: 'Staff & Attendance', icon: Icons.badge_outlined, route: '/admin/invite-staff'),
         NavItem(label: 'Commissions', icon: Icons.currency_exchange_outlined, route: '/admin/commissions'),
         NavItem(label: 'Withdrawals', icon: Icons.account_balance_wallet_outlined, route: '/admin/withdrawals'),
       ],

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/widgets/todays_priorities.dart';
+import 'package:scalewealthestate/widgets/staff_clock_in_card.dart';
 
 class MarketerDashboardScreen extends ConsumerWidget {
   const MarketerDashboardScreen({super.key});
@@ -88,6 +89,10 @@ class MarketerDashboardScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 24),
+
+              // ── Staff Duty & Attendance Clock-In Widget ──
+              const StaffClockInCard(),
               const SizedBox(height: 24),
 
               // ── Today's Priorities Widget ──

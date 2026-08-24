@@ -5,6 +5,7 @@ import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/widgets/lead_usage_progress_bar.dart';
 import 'package:scalewealthestate/widgets/goals_dashboard_list.dart';
+import 'package:scalewealthestate/widgets/staff_clock_in_card.dart';
 
 
 class ManagerDashboardScreen extends ConsumerWidget {
@@ -42,6 +43,8 @@ class ManagerDashboardScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const StaffClockInCard(),
+            const SizedBox(height: 24),
             const LeadUsageProgressBar(),
             const SizedBox(height: 20),
             const GoalsDashboardList(),
