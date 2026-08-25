@@ -29,6 +29,7 @@ class PerformanceState {
 class PerformanceNotifier extends Notifier<PerformanceState> {
   late final PerformanceService _performanceService;
   String? _loadedCompanyId;
+  PerformanceState? _lastState;
 
   @override
   PerformanceState build() {
@@ -40,13 +41,25 @@ class PerformanceNotifier extends Notifier<PerformanceState> {
     if (companyId != null) {
       if (_loadedCompanyId != companyId) {
         _loadedCompanyId = companyId;
+        _lastState = null;
         Future.microtask(() => loadBlockStats(companyId));
         return const PerformanceState(isLoading: true);
       }
-      return const PerformanceState();
+      return _lastState ?? const PerformanceState();
     } else {
       _loadedCompanyId = null;
+      _lastState = null;
       return const PerformanceState();
+    }
+  }
+
+  @override
+  set state(PerformanceState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

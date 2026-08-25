@@ -30,6 +30,7 @@ class CampaignState {
 class CampaignNotifier extends Notifier<CampaignState> {
   late final SupabaseService _supabaseService;
   String? _loadedCompanyId;
+  CampaignState? _lastState;
 
   @override
   CampaignState build() {
@@ -41,13 +42,25 @@ class CampaignNotifier extends Notifier<CampaignState> {
     if (companyId != null) {
       if (_loadedCompanyId != companyId) {
         _loadedCompanyId = companyId;
+        _lastState = null;
         Future.microtask(() => loadCampaigns(companyId));
         return const CampaignState(isLoading: true);
       }
-      return const CampaignState();
+      return _lastState ?? const CampaignState();
     } else {
       _loadedCompanyId = null;
+      _lastState = null;
       return const CampaignState();
+    }
+  }
+
+  @override
+  set state(CampaignState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

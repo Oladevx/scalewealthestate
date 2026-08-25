@@ -49,6 +49,7 @@ class EarningsState {
 class EarningsNotifier extends Notifier<EarningsState> {
   late final SupabaseService _supabaseService;
   String? _loadedProfileId;
+  EarningsState? _lastState;
 
   @override
   EarningsState build() {
@@ -60,13 +61,25 @@ class EarningsNotifier extends Notifier<EarningsState> {
     if (profile != null) {
       if (_loadedProfileId != profile.id) {
         _loadedProfileId = profile.id;
+        _lastState = null;
         Future.microtask(() => loadEarnings());
         return const EarningsState(isLoading: true);
       }
-      return const EarningsState();
+      return _lastState ?? const EarningsState();
     } else {
       _loadedProfileId = null;
+      _lastState = null;
       return const EarningsState();
+    }
+  }
+
+  @override
+  set state(EarningsState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

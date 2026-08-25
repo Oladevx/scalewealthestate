@@ -42,6 +42,7 @@ class PartnerState {
 class PartnerNotifier extends Notifier<PartnerState> {
   late final SupabaseService _supabaseService;
   String? _loadedCompanyId;
+  PartnerState? _lastState;
 
   @override
   PartnerState build() {
@@ -54,13 +55,25 @@ class PartnerNotifier extends Notifier<PartnerState> {
       final companyId = profile.companyId;
       if (_loadedCompanyId != companyId) {
         _loadedCompanyId = companyId;
+        _lastState = null;
         Future.microtask(() => loadPartners(companyId));
         return const PartnerState(isLoading: true);
       }
-      return const PartnerState();
+      return _lastState ?? const PartnerState();
     } else {
       _loadedCompanyId = null;
+      _lastState = null;
       return const PartnerState();
+    }
+  }
+
+  @override
+  set state(PartnerState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

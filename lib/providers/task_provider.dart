@@ -31,18 +31,35 @@ class TaskState {
 class TaskNotifier extends Notifier<TaskState> {
   late final SupabaseService _supabaseService;
   String? _loadedUserId;
+  TaskState? _lastState;
 
   @override
   TaskState build() {
     _supabaseService = ref.watch(supabaseServiceProvider);
 
     final profile = ref.watch(authProvider).profile;
-    if (profile != null && _loadedUserId != profile.id) {
+    if (profile == null) {
+      _loadedUserId = null;
+      _lastState = null;
+      return const TaskState();
+    }
+    if (_loadedUserId != profile.id) {
       _loadedUserId = profile.id;
+      _lastState = null;
       Future.microtask(() => loadTasks(profile.id));
       return const TaskState(isLoading: true);
     }
-    return const TaskState();
+    return _lastState ?? const TaskState();
+  }
+
+  @override
+  set state(TaskState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
+    }
   }
 
   Future<void> loadTasks(String userId) async {

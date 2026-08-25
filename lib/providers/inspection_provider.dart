@@ -44,6 +44,7 @@ class InspectionNotifier extends Notifier<InspectionState> {
   late final SupabaseService _supabaseService;
   final _secureStorage = const FlutterSecureStorage();
   String? _loadedProfileId;
+  InspectionState? _lastState;
 
   @override
   InspectionState build() {
@@ -55,13 +56,25 @@ class InspectionNotifier extends Notifier<InspectionState> {
     if (profile != null) {
       if (_loadedProfileId != profile.id) {
         _loadedProfileId = profile.id;
+        _lastState = null;
         Future.microtask(() => loadInspections());
         return const InspectionState(isLoading: true);
       }
-      return const InspectionState();
+      return _lastState ?? const InspectionState();
     } else {
       _loadedProfileId = null;
+      _lastState = null;
       return const InspectionState();
+    }
+  }
+
+  @override
+  set state(InspectionState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

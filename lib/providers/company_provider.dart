@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scalewealthestate/models/models.dart';
-import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 
 class CompanyState {
@@ -46,6 +45,7 @@ final selectedCompanyIdProvider = NotifierProvider<SelectedCompanyIdNotifier, St
 class CompanyNotifier extends Notifier<CompanyState> {
   late final SupabaseService _supabaseService;
   String? _loadedCompanyId;
+  CompanyState? _lastState;
 
   @override
   CompanyState build() {
@@ -56,13 +56,25 @@ class CompanyNotifier extends Notifier<CompanyState> {
     if (companyId != null) {
       if (_loadedCompanyId != companyId) {
         _loadedCompanyId = companyId;
+        _lastState = null;
         Future.microtask(() => loadCompany(companyId));
         return const CompanyState(isLoading: true);
       }
-      return const CompanyState();
+      return _lastState ?? const CompanyState();
     } else {
       _loadedCompanyId = null;
+      _lastState = null;
       return const CompanyState();
+    }
+  }
+
+  @override
+  set state(CompanyState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

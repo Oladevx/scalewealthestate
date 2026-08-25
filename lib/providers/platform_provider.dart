@@ -80,6 +80,7 @@ class PlatformState {
 class PlatformNotifier extends Notifier<PlatformState> {
   SupabaseClient get _client => ref.read(supabaseServiceProvider).client;
   String? _loadedAdminId;
+  PlatformState? _lastState;
 
   @override
   PlatformState build() {
@@ -89,13 +90,25 @@ class PlatformNotifier extends Notifier<PlatformState> {
     if (profile != null && profile.role == UserRole.platformAdmin) {
       if (_loadedAdminId != profile.id) {
         _loadedAdminId = profile.id;
+        _lastState = null;
         Future.microtask(() => loadPlatformData());
         return const PlatformState(isLoading: true);
       }
-      return const PlatformState();
+      return _lastState ?? const PlatformState();
     } else {
       _loadedAdminId = null;
+      _lastState = null;
       return const PlatformState();
+    }
+  }
+
+  @override
+  set state(PlatformState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

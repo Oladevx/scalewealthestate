@@ -43,24 +43,37 @@ class LeadNotifier extends Notifier<LeadState> {
   late final SupabaseService _supabaseService;
   final _secureStorage = const FlutterSecureStorage();
   String? _loadedProfileId;
+  LeadState? _lastState;
 
   @override
   LeadState build() {
     _supabaseService = ref.watch(supabaseServiceProvider);
-    
+
     final authState = ref.watch(authProvider);
     final profile = authState.profile;
 
     if (profile != null) {
       if (_loadedProfileId != profile.id) {
         _loadedProfileId = profile.id;
+        _lastState = null;
         Future.microtask(() => loadLeads());
         return const LeadState(isLoading: true);
       }
-      return const LeadState();
+      return _lastState ?? const LeadState();
     } else {
       _loadedProfileId = null;
+      _lastState = null;
       return const LeadState();
+    }
+  }
+
+  @override
+  set state(LeadState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

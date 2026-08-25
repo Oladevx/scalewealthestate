@@ -41,6 +41,7 @@ class PropertyState {
 class PropertyNotifier extends Notifier<PropertyState> {
   late final SupabaseService _supabaseService;
   String? _loadedCompanyId;
+  PropertyState? _lastState;
 
   @override
   PropertyState build() {
@@ -50,12 +51,28 @@ class PropertyNotifier extends Notifier<PropertyState> {
     final authCompanyId = ref.watch(authProvider).profile?.companyId;
     final companyId = selectedCompanyId ?? authCompanyId ?? '';
 
-    if (_loadedCompanyId != companyId && companyId.isNotEmpty) {
+    if (companyId.isEmpty) {
+      _loadedCompanyId = null;
+      _lastState = null;
+      return const PropertyState();
+    }
+    if (_loadedCompanyId != companyId) {
       _loadedCompanyId = companyId;
+      _lastState = null;
       Future.microtask(() => loadProperties(companyId));
       return const PropertyState(isLoading: true);
     }
-    return const PropertyState();
+    return _lastState ?? const PropertyState();
+  }
+
+  @override
+  set state(PropertyState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
+    }
   }
 
   Future<void> loadProperties(String companyId, {int page = 0, bool append = false, int pageSize = 25}) async {

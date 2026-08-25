@@ -42,6 +42,7 @@ class AttendanceState {
 class AttendanceNotifier extends Notifier<AttendanceState> {
   Timer? _tickerTimer;
   String? _loadedUserId;
+  AttendanceState? _lastState;
 
   @override
   AttendanceState build() {
@@ -55,14 +56,26 @@ class AttendanceNotifier extends Notifier<AttendanceState> {
     if (profile != null) {
       if (_loadedUserId != profile.id) {
         _loadedUserId = profile.id;
+        _lastState = null;
         Future.microtask(() => loadToday());
         return const AttendanceState(isLoading: true);
       }
-      return state;
+      return _lastState ?? const AttendanceState(isLoading: true);
     } else {
       _loadedUserId = null;
+      _lastState = null;
       _tickerTimer?.cancel();
       return const AttendanceState();
+    }
+  }
+
+  @override
+  set state(AttendanceState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 

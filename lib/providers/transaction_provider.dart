@@ -40,6 +40,7 @@ class TransactionState {
 class TransactionNotifier extends Notifier<TransactionState> {
   late final SupabaseService _supabaseService;
   String? _loadedCompanyId;
+  TransactionState? _lastState;
 
   @override
   TransactionState build() {
@@ -49,12 +50,28 @@ class TransactionNotifier extends Notifier<TransactionState> {
     final authCompanyId = ref.watch(authProvider).profile?.companyId;
     final companyId = selectedCompanyId ?? authCompanyId ?? '';
 
-    if (_loadedCompanyId != companyId && companyId.isNotEmpty) {
+    if (companyId.isEmpty) {
+      _loadedCompanyId = null;
+      _lastState = null;
+      return const TransactionState();
+    }
+    if (_loadedCompanyId != companyId) {
       _loadedCompanyId = companyId;
+      _lastState = null;
       Future.microtask(() => loadTransactions(companyId));
       return const TransactionState(isLoading: true);
     }
-    return const TransactionState();
+    return _lastState ?? const TransactionState();
+  }
+
+  @override
+  set state(TransactionState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
+    }
   }
 
   Future<void> loadTransactions(String companyId, {int page = 0, bool append = false, int pageSize = 25}) async {

@@ -32,6 +32,7 @@ class DocumentState {
 class DocumentNotifier extends Notifier<DocumentState> {
   late final SupabaseService _supabaseService;
   String? _loadedCompanyId;
+  DocumentState? _lastState;
 
   @override
   DocumentState build() {
@@ -43,13 +44,25 @@ class DocumentNotifier extends Notifier<DocumentState> {
     if (companyId != null) {
       if (_loadedCompanyId != companyId) {
         _loadedCompanyId = companyId;
+        _lastState = null;
         Future.microtask(() => loadDocuments());
         return const DocumentState(isLoading: true);
       }
-      return const DocumentState();
+      return _lastState ?? const DocumentState();
     } else {
       _loadedCompanyId = null;
+      _lastState = null;
       return const DocumentState();
+    }
+  }
+
+  @override
+  set state(DocumentState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {
+      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
     }
   }
 
