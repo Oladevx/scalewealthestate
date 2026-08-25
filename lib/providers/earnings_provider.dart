@@ -164,6 +164,19 @@ class EarningsNotifier extends Notifier<EarningsState> {
       return false;
     }
 
+    if (salePrice <= 0) {
+      state = state.copyWith(errorMessage: 'Sale price must be greater than zero.');
+      return false;
+    }
+    if (commissionAmount <= 0) {
+      state = state.copyWith(errorMessage: 'Commission amount must be greater than zero.');
+      return false;
+    }
+    if (commissionRate != null && commissionRate < 0) {
+      state = state.copyWith(errorMessage: 'Commission rate cannot be negative.');
+      return false;
+    }
+
     state = state.copyWith(isLoading: true);
     try {
       // 1. Create commission record (starts as 'pending')
@@ -193,7 +206,8 @@ class EarningsNotifier extends Notifier<EarningsState> {
   }
 
   /// Approves a commission payout (Admin only).
-  /// This updates the commission status to approved and issues a credit transaction to the partner wallet.
+  /// Atomic + idempotent: the DB RPC flips the commission status and inserts
+  /// the wallet credit in a single transaction — retries can never double-pay.
   Future<bool> approvePayout(String commissionId) async {
     final authProfile = ref.read(authProvider).profile;
     if (authProfile == null) {
@@ -203,38 +217,32 @@ class EarningsNotifier extends Notifier<EarningsState> {
 
     state = state.copyWith(isLoading: true);
     try {
-      // 1. Retrieve commission details
-      final comm = state.commissions.cast<Commission?>().firstWhere((c) => c?.id == commissionId, orElse: () => null);
-      if (comm == null) {
+      // Fetch fresh commission data from the DB (never trust the local cache for money)
+      final commRow = await _supabaseService.getById('commissions', commissionId);
+      if (commRow == null) {
         state = state.copyWith(isLoading: false, errorMessage: 'Commission record not found.');
         return false;
       }
 
-      // 2. Update status to approved in DB
-      await _supabaseService.updateCommissionStatus(
-        commissionId,
-        CommissionStatus.approved,
-        approvedBy: authProfile.id,
-      );
-
       // Resolve property details for transaction description
       final property = ref.read(propertyProvider).properties.cast<Property?>().firstWhere(
-            (p) => p?.id == comm.propertyId,
+            (p) => p?.id == commRow['property_id'] as String?,
             orElse: () => null,
           );
       final propTitle = property?.title ?? 'Referred Property';
 
-      // 3. Create wallet credit transaction log
-      final Map<String, dynamic> txInsert = {
-        'company_id': comm.companyId,
-        'partner_id': comm.partnerId,
-        'commission_id': comm.id,
-        'type': TransactionType.credit.value,
-        'amount': comm.commissionAmount,
-        'description': 'Commission payout for property sale: $propTitle',
-      };
+      final result = await _supabaseService.rpc<Map<String, dynamic>>(
+        'approve_commission_payout',
+        {
+          'p_commission_id': commissionId,
+          'p_property_title': propTitle,
+        },
+      );
 
-      await _supabaseService.insert('transactions', txInsert);
+      if (result != null && result['success'] != true) {
+        state = state.copyWith(isLoading: false, errorMessage: result['message'] as String? ?? 'Payout approval failed.');
+        return false;
+      }
 
       // Reload local ledger
       await loadEarnings();
@@ -329,16 +337,17 @@ class EarningsNotifier extends Notifier<EarningsState> {
 
     state = state.copyWith(isLoading: true);
     try {
-      final Map<String, dynamic> txInsert = {
-        'company_id': authProfile.companyId,
-        'partner_id': authProfile.id,
-        'type': TransactionType.withdrawal.value,
-        'amount': amount,
-        'status': TransactionStatus.pending.value,
-        'description': 'Withdrawal request to ${authProfile.bankName} (${authProfile.accountNumber})',
-      };
+      // Server-side RPC enforces the balance check inside the DB, so
+      // concurrent withdrawal requests can never overdraw the wallet.
+      final result = await _supabaseService.rpc<Map<String, dynamic>>(
+        'request_withdrawal',
+        {'p_amount': amount},
+      );
 
-      await _supabaseService.insert('transactions', txInsert);
+      if (result != null && result['success'] != true) {
+        state = state.copyWith(isLoading: false, errorMessage: result['message'] as String? ?? 'Withdrawal request failed.');
+        return false;
+      }
 
       // Reload
       await loadEarnings();

@@ -36,6 +36,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Secret scan (fail if live keys ship in code)
+        run: |
+          if grep -rEn "sk_(live|test)_[A-Za-z0-9]{16,}|sbp_[a-f0-9]{32,}" lib/ web/ assets/ supabase/functions/ 2>/dev/null; then
+            echo "::error::Hardcoded secret key found in bundled source. Remove it and rotate the key."
+            exit 1
+          fi
+          echo "No hardcoded secrets found."
+
       - name: Lint & Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 

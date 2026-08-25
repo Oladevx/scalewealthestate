@@ -8,12 +8,17 @@ const corsHeaders: Record<string, string> = {
 };
 
 interface PaystackRequestBody {
-  action?: "initialize" | "verify";
+  action?: "initialize" | "verify" | "banks" | "resolve_account" | "create_recipient" | "transfer";
   email?: string;
   amountInNaira?: number;
   planCode?: string;
   callbackUrl?: string;
   reference?: string;
+  accountNumber?: string;
+  bankCode?: string;
+  name?: string;
+  recipientCode?: string;
+  reason?: string;
 }
 
 Deno.serve(async (req) => {
@@ -101,6 +106,119 @@ Deno.serve(async (req) => {
       }
       return new Response(
         JSON.stringify({ success: false, message: data?.message ?? "Failed to initialize Paystack checkout." }),
+        { headers: corsHeaders },
+      );
+    }
+
+    if (body.action === "banks") {
+      const resp = await fetch("https://api.paystack.co/bank?country=nigeria&perPage=100", {
+        headers: { Authorization: `Bearer ${paystackSecretKey}` },
+      });
+      const data = await resp.json();
+      if (resp.status === 200 && data?.status === true) {
+        return new Response(JSON.stringify({ success: true, banks: data.data }), { headers: corsHeaders });
+      }
+      return new Response(JSON.stringify({ success: false, message: data?.message ?? "Failed to fetch banks." }), {
+        headers: corsHeaders,
+      });
+    }
+
+    if (body.action === "resolve_account") {
+      if (!body.accountNumber || !body.bankCode) {
+        return new Response(JSON.stringify({ success: false, message: "Missing account number or bank code." }), {
+          status: 400,
+          headers: corsHeaders,
+        });
+      }
+      const resp = await fetch(
+        `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(body.accountNumber)}&bank_code=${encodeURIComponent(body.bankCode)}`,
+        { headers: { Authorization: `Bearer ${paystackSecretKey}` } },
+      );
+      const data = await resp.json();
+      if (resp.status === 200 && data?.status === true) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            accountName: data.data.account_name,
+            accountNumber: data.data.account_number,
+          }),
+          { headers: corsHeaders },
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, message: data?.message ?? "Could not resolve account name." }),
+        { headers: corsHeaders },
+      );
+    }
+
+    if (body.action === "create_recipient") {
+      if (!body.name || !body.accountNumber || !body.bankCode) {
+        return new Response(JSON.stringify({ success: false, message: "Missing recipient details." }), {
+          status: 400,
+          headers: corsHeaders,
+        });
+      }
+      const resp = await fetch("https://api.paystack.co/transferrecipient", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${paystackSecretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type: "nuban",
+          name: body.name,
+          account_number: body.accountNumber,
+          bank_code: body.bankCode,
+          currency: "NGN",
+        }),
+      });
+      const data = await resp.json();
+      if ((resp.status === 200 || resp.status === 201) && data?.status === true) {
+        return new Response(
+          JSON.stringify({ success: true, recipientCode: data.data.recipient_code }),
+          { headers: corsHeaders },
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, message: data?.message ?? "Failed to create transfer recipient." }),
+        { headers: corsHeaders },
+      );
+    }
+
+    if (body.action === "transfer") {
+      if (!body.recipientCode || !body.amountInNaira) {
+        return new Response(JSON.stringify({ success: false, message: "Missing recipient or amount." }), {
+          status: 400,
+          headers: corsHeaders,
+        });
+      }
+      const resp = await fetch("https://api.paystack.co/transfer", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${paystackSecretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          source: "balance",
+          amount: Math.round(body.amountInNaira * 100),
+          recipient: body.recipientCode,
+          reason: body.reason ?? "Commission payout",
+        }),
+      });
+      const data = await resp.json();
+      if ((resp.status === 200 || resp.status === 201) && data?.status === true) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            transferCode: data.data.transfer_code,
+            reference: data.data.reference,
+            status: data.data.status,
+          }),
+          { headers: corsHeaders },
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, message: data?.message ?? "Transfer request failed." }),
         { headers: corsHeaders },
       );
     }

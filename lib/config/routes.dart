@@ -249,6 +249,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (location.startsWith('/buyer') && profile.role != UserRole.buyer) {
         return _getDefaultRouteForRole(profile.role);
       }
+      // ── /settings is admin-only (not under the /admin prefix) ──
+      if (location == '/settings' &&
+          profile.role != UserRole.admin &&
+          profile.role != UserRole.platformAdmin) {
+        return _getDefaultRouteForRole(profile.role);
+      }
 
       return null;
     },

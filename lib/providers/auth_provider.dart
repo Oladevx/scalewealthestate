@@ -99,7 +99,7 @@ class AuthNotifier extends Notifier<AuthState> {
         if (currentUser != null) {
           final meta = currentUser.userMetadata ?? {};
           final fullNameStr = meta['full_name'] as String? ?? currentUser.email?.split('@').first ?? 'User';
-          final roleStr = meta['role'] as String? ?? 'admin';
+          final roleStr = meta['role'] as String? ?? 'buyer';
           var companyIdStr = meta['company_id'] as String?;
           final createCompanyName = meta['create_company_name'] as String?;
 

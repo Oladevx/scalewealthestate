@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:http/http.dart' as http;
 import 'package:scalewealthestate/config/supabase_config.dart';
 
 /// Bank data model for Nigerian Financial Institutions
@@ -27,19 +25,17 @@ class BankInfo {
 
 /// Service handling Paystack subscription payments, bank account verification,
 /// and automated commission transfers.
+///
+/// SECURITY: the Paystack SECRET key never lives in the client. Every
+/// secret-key operation is proxied through the `paystack` Supabase Edge
+/// Function, which injects PAYSTACK_SECRET_KEY server-side.
 class PaystackService {
   /// Public key used for client-side transaction modal initialization.
+  /// Public keys are safe to embed in clients by design.
   static String get publicKey {
     final key = dotenv.env['PAYSTACK_PUBLIC_KEY'] ?? '';
     if (key.isNotEmpty) return key;
     return 'pk_live_05c3f6c24b453816614c11e1a3d61e3c6842e8eb';
-  }
-
-  /// Secret key used for secure server-side transfers and bank verification.
-  static String get secretKey {
-    final key = dotenv.env['PAYSTACK_SECRET_KEY'] ?? '';
-    if (key.isNotEmpty) return key;
-    return 'sk_live_90573e6d729a2314f34dc674f9fa6554a1b23ce3';
   }
 
   /// Default curated list of Nigerian commercial banks and prominent FinTechs
@@ -70,32 +66,32 @@ class PaystackService {
     BankInfo(name: 'Rubies MFB', code: '125'),
   ];
 
+  static Future<Map<dynamic, dynamic>?> _invoke(Map<String, dynamic> body) async {
+    try {
+      final response = await SupabaseConfig.client.functions.invoke('paystack', body: body);
+      final data = response.data;
+      if (data is Map) return data;
+      return null;
+    } catch (e) {
+      debugPrint('Paystack edge function error (${body['action']}): $e');
+      return null;
+    }
+  }
+
   /// Fetches bank list from Paystack API (with fallback to defaultBanks)
   static Future<List<BankInfo>> getBankList() async {
-    if (secretKey.isEmpty) return defaultBanks;
-    try {
-      final response = await http.get(
-        Uri.parse('https://api.paystack.co/bank?country=nigeria&perPage=100'),
-        headers: {
-          'Authorization': 'Bearer $secretKey',
-          'Content-Type': 'application/json',
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        if (decoded['status'] == true && decoded['data'] is List) {
-          final List rawList = decoded['data'];
-          final parsed = rawList.map((item) => BankInfo.fromJson(Map<String, dynamic>.from(item))).toList();
-          parsed.sort((a, b) => a.name.compareTo(b.name));
-          return parsed.isNotEmpty ? parsed : defaultBanks;
-        }
+    final data = await _invoke({'action': 'banks'});
+    if (data != null && data['success'] == true && data['banks'] is List) {
+      final List rawList = data['banks'] as List;
+      final parsed = rawList
+          .map((item) => BankInfo.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+      if (parsed.isNotEmpty) {
+        parsed.sort((a, b) => a.name.compareTo(b.name));
+        return parsed;
       }
-      return defaultBanks;
-    } catch (e) {
-      debugPrint('Error fetching banks from Paystack: $e');
-      return defaultBanks;
     }
+    return defaultBanks;
   }
 
   /// Resolves an account number against a specific bank to verify the account owner.
@@ -108,46 +104,22 @@ class PaystackService {
       return {'success': false, 'message': 'Account number must be exactly 10 digits.'};
     }
 
-    if (secretKey.isEmpty) {
+    final data = await _invoke({
+      'action': 'resolve_account',
+      'accountNumber': cleanAccount,
+      'bankCode': bankCode.trim(),
+    });
+    if (data != null && data['success'] == true) {
       return {
         'success': true,
-        'accountName': 'Verified Account Holder (Test)',
-        'accountNumber': cleanAccount,
-        'simulated': true,
+        'accountName': data['accountName'] as String? ?? 'Verified Account',
+        'accountNumber': data['accountNumber'] as String? ?? cleanAccount,
       };
     }
-
-    try {
-      final url = Uri.parse('https://api.paystack.co/bank/resolve?account_number=$cleanAccount&bank_code=$bankCode');
-      final response = await http.get(
-        url,
-        headers: {
-          'Authorization': 'Bearer $secretKey',
-          'Content-Type': 'application/json',
-        },
-      );
-
-      final decoded = jsonDecode(response.body);
-      if (response.statusCode == 200 && decoded['status'] == true) {
-        final data = decoded['data'];
-        return {
-          'success': true,
-          'accountName': data['account_name'] as String? ?? 'Verified Account',
-          'accountNumber': data['account_number'] as String? ?? cleanAccount,
-        };
-      } else {
-        return {
-          'success': false,
-          'message': decoded['message'] as String? ?? 'Could not resolve account name. Please check the account number.',
-        };
-      }
-    } catch (e) {
-      debugPrint('Paystack resolve error: $e');
-      return {
-        'success': false,
-        'message': 'Network error verifying account details.',
-      };
-    }
+    return {
+      'success': false,
+      'message': data?['message'] as String? ?? 'Could not resolve account name. Please check the account number.',
+    };
   }
 
   /// Creates a Paystack transfer recipient for automated payouts.
@@ -156,45 +128,22 @@ class PaystackService {
     required String accountNumber,
     required String bankCode,
   }) async {
-    if (secretKey.isEmpty) {
+    final data = await _invoke({
+      'action': 'create_recipient',
+      'name': name,
+      'accountNumber': accountNumber.trim(),
+      'bankCode': bankCode.trim(),
+    });
+    if (data != null && data['success'] == true) {
       return {
         'success': true,
-        'recipientCode': 'RCP_mock_${DateTime.now().millisecondsSinceEpoch}',
-        'simulated': true,
+        'recipientCode': data['recipientCode'] as String? ?? '',
       };
     }
-
-    try {
-      final response = await http.post(
-        Uri.parse('https://api.paystack.co/transferrecipient'),
-        headers: {
-          'Authorization': 'Bearer $secretKey',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'type': 'nuban',
-          'name': name,
-          'account_number': accountNumber.trim(),
-          'bank_code': bankCode.trim(),
-          'currency': 'NGN',
-        }),
-      );
-
-      final decoded = jsonDecode(response.body);
-      if ((response.statusCode == 200 || response.statusCode == 201) && decoded['status'] == true) {
-        return {
-          'success': true,
-          'recipientCode': decoded['data']['recipient_code'] as String,
-        };
-      } else {
-        return {
-          'success': false,
-          'message': decoded['message'] as String? ?? 'Failed to create transfer recipient.',
-        };
-      }
-    } catch (e) {
-      return {'success': false, 'message': 'Network error: $e'};
-    }
+    return {
+      'success': false,
+      'message': data?['message'] as String? ?? 'Failed to create transfer recipient.',
+    };
   }
 
   /// Initiates an instant direct bank transfer payout to a recipient.
@@ -203,188 +152,61 @@ class PaystackService {
     required double amountInNaira,
     required String reason,
   }) async {
-    final amountInKobo = (amountInNaira * 100).toInt();
-
-    if (secretKey.isEmpty) {
+    final data = await _invoke({
+      'action': 'transfer',
+      'recipientCode': recipientCode,
+      'amountInNaira': amountInNaira,
+      'reason': reason,
+    });
+    if (data != null && data['success'] == true) {
       return {
         'success': true,
-        'transferCode': 'TRF_mock_${DateTime.now().millisecondsSinceEpoch}',
-        'reference': 'REF_mock_${DateTime.now().millisecondsSinceEpoch}',
-        'simulated': true,
+        'transferCode': data['transferCode'] as String? ?? '',
+        'reference': data['reference'] as String? ?? '',
+        'status': data['status'] as String? ?? 'success',
       };
     }
-
-    try {
-      final response = await http.post(
-        Uri.parse('https://api.paystack.co/transfer'),
-        headers: {
-          'Authorization': 'Bearer $secretKey',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'source': 'balance',
-          'amount': amountInKobo,
-          'recipient': recipientCode,
-          'reason': reason,
-        }),
-      );
-
-      final decoded = jsonDecode(response.body);
-      if ((response.statusCode == 200 || response.statusCode == 201) && decoded['status'] == true) {
-        final data = decoded['data'];
-        return {
-          'success': true,
-          'transferCode': data['transfer_code'] as String? ?? '',
-          'reference': data['reference'] as String? ?? '',
-          'status': data['status'] as String? ?? 'success',
-        };
-      } else {
-        return {
-          'success': false,
-          'message': decoded['message'] as String? ?? 'Transfer request failed.',
-        };
-      }
-    } catch (e) {
-      return {'success': false, 'message': 'Network error executing transfer: $e'};
-    }
+    return {
+      'success': false,
+      'message': data?['message'] as String? ?? 'Transfer request failed.',
+    };
   }
 
-  /// Initializes a subscription checkout transaction with Paystack API.
+  /// Initializes a subscription checkout transaction via the Supabase Edge Function.
   static Future<Map<String, dynamic>> initializeTransaction({
     required String email,
     required double amountInNaira,
     required String planCode,
     required String callbackUrl,
   }) async {
-    final amountInKobo = (amountInNaira * 100).toInt();
-
-    // 1. Direct Paystack API call (Primary - No Edge Function dependency required)
-    if (secretKey.isNotEmpty) {
-      try {
-        final bodyData = <String, dynamic>{
-          'email': email.trim(),
-          'amount': amountInKobo,
-          'callback_url': callbackUrl,
-        };
-        // If a valid plan exists on Paystack, include it
-        if (planCode.isNotEmpty && !planCode.startsWith('PLN_mock')) {
-          bodyData['plan'] = planCode;
-        }
-
-        final response = await http.post(
-          Uri.parse('https://api.paystack.co/transaction/initialize'),
-          headers: {
-            'Authorization': 'Bearer $secretKey',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(bodyData),
-        );
-
-        final decoded = jsonDecode(response.body);
-        if ((response.statusCode == 200 || response.statusCode == 201) && decoded['status'] == true) {
-          final data = decoded['data'];
-          return {
-            'success': true,
-            'authorizationUrl': data['authorization_url'] as String?,
-            'accessCode': data['access_code'] as String?,
-            'reference': data['reference'] as String?,
-          };
-        } else {
-          debugPrint('Paystack direct initialize with plan returned: ${response.body}');
-          // If the custom plan code was rejected by Paystack, retry standard payment
-          if (bodyData.containsKey('plan')) {
-            bodyData.remove('plan');
-            final retryResponse = await http.post(
-              Uri.parse('https://api.paystack.co/transaction/initialize'),
-              headers: {
-                'Authorization': 'Bearer $secretKey',
-                'Content-Type': 'application/json',
-              },
-              body: jsonEncode(bodyData),
-            );
-            final retryDecoded = jsonDecode(retryResponse.body);
-            if ((retryResponse.statusCode == 200 || retryResponse.statusCode == 201) && retryDecoded['status'] == true) {
-              final rData = retryDecoded['data'];
-              return {
-                'success': true,
-                'authorizationUrl': rData['authorization_url'] as String?,
-                'accessCode': rData['access_code'] as String?,
-                'reference': rData['reference'] as String?,
-              };
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('Direct Paystack initialize error: $e');
-      }
+    final data = await _invoke({
+      'action': 'initialize',
+      'email': email,
+      'amountInNaira': amountInNaira,
+      'planCode': planCode,
+      'callbackUrl': callbackUrl,
+    });
+    if (data != null && data['success'] == true) {
+      return {
+        'success': true,
+        'authorizationUrl': data['authorizationUrl'] as String?,
+        'accessCode': data['accessCode'] as String?,
+        'reference': data['reference'] as String?,
+      };
     }
-
-    // 2. Secondary fallback via Supabase Edge Function (if deployed)
-    try {
-      final response = await SupabaseConfig.client.functions.invoke(
-        'paystack',
-        body: {
-          'action': 'initialize',
-          'email': email,
-          'amountInNaira': amountInNaira,
-          'planCode': planCode,
-          'callbackUrl': callbackUrl,
-        },
-      );
-      final data = response.data;
-      if (data is Map) {
-        return Map<String, dynamic>.from(data);
-      }
-    } catch (e) {
-      debugPrint('Paystack Edge function invoke error: $e');
-    }
-
     return {
       'success': false,
-      'message': 'Could not initialize Paystack payment. Please check your Paystack API keys.',
+      'message': data?['message'] as String? ??
+          'Could not initialize Paystack payment. Please try again shortly.',
     };
   }
 
   /// Verifies transaction completion by transaction reference code.
   static Future<bool> verifyTransaction(String reference) async {
-    // 1. Direct Paystack verification
-    if (secretKey.isNotEmpty) {
-      try {
-        final response = await http.get(
-          Uri.parse('https://api.paystack.co/transaction/verify/$reference'),
-          headers: {
-            'Authorization': 'Bearer $secretKey',
-            'Content-Type': 'application/json',
-          },
-        );
-        if (response.statusCode == 200) {
-          final decoded = jsonDecode(response.body);
-          if (decoded['status'] == true && decoded['data']?['status'] == 'success') {
-            return true;
-          }
-        }
-      } catch (e) {
-        debugPrint('Direct Paystack verify error: $e');
-      }
-    }
-
-    // 2. Supabase function fallback
-    try {
-      final response = await SupabaseConfig.client.functions.invoke(
-        'paystack',
-        body: {
-          'action': 'verify',
-          'reference': reference,
-        },
-      );
-      final data = response.data;
-      if (data is Map) {
-        return data['success'] == true;
-      }
-      return false;
-    } catch (e) {
-      debugPrint('Paystack verification error: $e');
-      return false;
-    }
+    final data = await _invoke({
+      'action': 'verify',
+      'reference': reference,
+    });
+    return data?['success'] == true;
   }
 }

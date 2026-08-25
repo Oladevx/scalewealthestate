@@ -52,6 +52,7 @@ class SupabaseService {
       final response = await query;
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
+      debugPrint('SupabaseService list query failed (returning empty): $e');
       return [];
     }
   }
@@ -66,6 +67,7 @@ class SupabaseService {
       final response = await query;
       return (response as List).length;
     } catch (e) {
+      debugPrint('SupabaseService count query failed (returning 0): $e');
       return 0;
     }
   }
@@ -239,6 +241,7 @@ class SupabaseService {
           .map((item) => Lead.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList();
     } catch (e) {
+      debugPrint('SupabaseService list query failed (returning empty): $e');
       return [];
     }
   }
@@ -279,6 +282,7 @@ class SupabaseService {
           .map((item) => Profile.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList();
     } catch (e) {
+      debugPrint('SupabaseService list query failed (returning empty): $e');
       return [];
     }
   }
@@ -489,6 +493,7 @@ class SupabaseService {
       );
       return Map<String, dynamic>.from(response as Map);
     } catch (e) {
+      debugPrint('SupabaseService map query failed (returning empty): $e');
       return {};
     }
   }
@@ -505,6 +510,7 @@ class SupabaseService {
       );
       return Map<String, dynamic>.from(response as Map);
     } catch (e) {
+      debugPrint('SupabaseService map query failed (returning empty): $e');
       return {};
     }
   }
@@ -891,6 +897,7 @@ class SupabaseService {
       final list = response as List;
       return list.map((json) => AgentTask.fromJson(Map<String, dynamic>.from(json as Map))).toList();
     } catch (e) {
+      debugPrint('SupabaseService list query failed (returning empty): $e');
       return [];
     }
   }
