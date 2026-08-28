@@ -13,6 +13,7 @@ import 'package:scalewealthestate/providers/lead_provider.dart';
 import 'package:scalewealthestate/providers/property_provider.dart';
 import 'package:scalewealthestate/providers/transaction_provider.dart';
 import 'package:scalewealthestate/services/dva_service.dart';
+import 'package:scalewealthestate/services/escrow_service.dart';
 import 'package:scalewealthestate/widgets/breadcrumbs.dart';
 
 class TransactionDetailScreen extends ConsumerStatefulWidget {
@@ -152,6 +153,10 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
 
             // ── DEDICATED VIRTUAL ACCOUNT (DVA) CARD FOR ₦10M+ BANK TRANSFERS ──
             _buildDvaCard(context, dva, transaction, property, lead),
+            const SizedBox(height: 24),
+
+            // ── AUTOMATED ESCROW SPLIT ENGINE (85% Dev / 10% Realtor / 5% Platform) ──
+            _buildEscrowSplitCard(context, transaction),
             const SizedBox(height: 24),
 
             // Action Buttons Bar
@@ -602,6 +607,189 @@ Status: VERIFIED
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildEscrowSplitCard(BuildContext context, Transaction transaction) {
+    final split = EscrowService.calculateSplit(
+      totalAmount: transaction.totalPaid > 0 ? transaction.totalPaid : transaction.agreedPrice,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.shield_outlined, color: Color(0xFF38BDF8), size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'AUTOMATED ESCROW SPLIT ENGINE',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF38BDF8),
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const Text(
+                        'Instant Multi-Party Webhook Settlement',
+                        style: TextStyle(fontSize: 11, color: Colors.white60),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  '● PROTECTED',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF34D399)),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 24, color: Colors.white12),
+
+          // Split Breakdown Row
+          Row(
+            children: [
+              // Developer 85%
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('🏢 Developer (85%)', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(
+                        split.formattedDeveloper.split(' ')[0],
+                        style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text('Net Land Proceeds', style: TextStyle(fontSize: 10, color: Colors.white38)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Realtor 10%
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('👤 Realtor (10%)', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(
+                        split.formattedRealtor.split(' ')[0],
+                        style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF34D399)),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text('Direct Commission', style: TextStyle(fontSize: 10, color: Colors.white38)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Platform 5%
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('🛡️ Platform (5%)', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(
+                        split.formattedPlatform.split(' ')[0],
+                        style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8)),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text('Escrow & Tech Fee', style: TextStyle(fontSize: 10, color: Colors.white38)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Simulate Webhook Button
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF38BDF8),
+                side: const BorderSide(color: Color(0xFF38BDF8), width: 1.2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.webhook_rounded, size: 16),
+              label: const Text('Simulate Webhook Wire Settlement', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '⚡ Monnify/Providus Webhook simulated! 85% Developer, 10% Realtor, 5% Platform split disbursed.',
+                    ),
+                    backgroundColor: const Color(0xFF047857),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

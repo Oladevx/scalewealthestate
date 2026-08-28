@@ -8,6 +8,8 @@ import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/company_provider.dart';
 import 'package:scalewealthestate/providers/dashboard_provider.dart';
 import 'package:scalewealthestate/providers/notification_provider.dart';
+import 'package:scalewealthestate/providers/property_provider.dart';
+import 'package:scalewealthestate/widgets/digital_contract_signer_modal.dart';
 import 'package:scalewealthestate/widgets/realtor_leaderboard_widget.dart';
 
 class PartnerDashboardScreen extends ConsumerWidget {
@@ -200,25 +202,50 @@ class PartnerDashboardScreen extends ConsumerWidget {
                     Expanded(
                       child: _buildActionButton(
                         icon: Icons.home_work_outlined,
-                        label: 'Browse Listings',
+                        label: 'Listings',
                         onTap: () => context.go('/partner/properties'),
                         color: AppColors.accent,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildActionButton(
+                        icon: Icons.draw_rounded,
+                        label: 'Sign Contract',
+                        onTap: () {
+                          final properties = ref.read(propertyProvider).properties;
+                          if (properties.isNotEmpty) {
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (ctx) => DigitalContractSignerModal(
+                                property: properties.first,
+                                buyerName: profile?.fullName ?? 'Valued Investor',
+                                buyerEmail: profile?.email,
+                                plotNumber: '12',
+                                agreedPrice: properties.first.price,
+                              ),
+                            );
+                          }
+                        },
+                        color: const Color(0xFF047857),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _buildActionButton(
                         icon: Icons.wallet_giftcard_rounded,
-                        label: 'Payout Wallet',
+                        label: 'Wallet',
                         onTap: () => context.go('/partner/earnings'),
                         color: Colors.purple,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _buildActionButton(
                         icon: Icons.copy_rounded,
-                        label: 'Copy Code',
+                        label: 'Referral',
                         onTap: () {
                           if (profile?.referralCode != null) {
                             Clipboard.setData(ClipboardData(text: profile!.referralCode!));

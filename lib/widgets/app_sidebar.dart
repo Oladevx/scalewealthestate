@@ -26,51 +26,41 @@ class AppSidebar extends ConsumerWidget {
 
   static const List<NavCategory> _categories = [
     NavCategory(
-      title: 'OPERATIONS',
+      title: 'INVENTORY & ESTATES',
       items: [
         NavItem(label: 'Dashboard', icon: Icons.dashboard_outlined, route: '/admin/dashboard'),
-        NavItem(label: 'Leads Pipeline', icon: Icons.assignment_outlined, route: '/admin/leads'),
-        NavItem(label: 'Deal Transactions', icon: Icons.receipt_long_outlined, route: '/admin/transactions'),
-        NavItem(label: 'Properties', icon: Icons.home_work_outlined, route: '/admin/properties'),
-        NavItem(label: 'Inspections', icon: Icons.calendar_today_outlined, route: '/admin/inspections'),
+        NavItem(label: 'Properties & Plots', icon: Icons.home_work_outlined, route: '/admin/properties'),
+        NavItem(label: 'Agency Branding', icon: Icons.business_outlined, route: '/admin/company-profile'),
+      ],
+    ),
+    NavCategory(
+      title: 'PIPELINE & DEALS',
+      items: [
+        NavItem(label: 'Leads CRM', icon: Icons.assignment_outlined, route: '/admin/leads'),
+        NavItem(label: 'Inspections Hub', icon: Icons.calendar_today_outlined, route: '/admin/inspections'),
         NavItem(label: 'Inspection Calendar', icon: Icons.calendar_month_outlined, route: '/admin/inspections/calendar'),
-        NavItem(label: 'Agent Tasks', icon: Icons.task_alt_outlined, route: '/admin/tasks'),
-      ],
-    ),
-    NavCategory(
-      title: 'PEOPLE',
-      items: [
-        NavItem(label: 'Partners', icon: Icons.handshake_outlined, route: '/admin/partners'),
-        NavItem(label: 'Staff & Attendance', icon: Icons.badge_outlined, route: '/admin/invite-staff'),
-        NavItem(label: 'Commissions', icon: Icons.currency_exchange_outlined, route: '/admin/commissions'),
-        NavItem(label: 'Withdrawals', icon: Icons.account_balance_wallet_outlined, route: '/admin/withdrawals'),
-      ],
-    ),
-    NavCategory(
-      title: 'MARKETING',
-      items: [
-        NavItem(label: 'Campaign Generator', icon: Icons.auto_awesome_outlined, route: '/admin/campaigns/generator'),
-        NavItem(label: 'Landing Pages', icon: Icons.web_outlined, route: '/admin/campaigns/performance'),
-        NavItem(label: 'Meta Lead Ads', icon: Icons.ads_click_outlined, route: '/admin/meta-leads'),
-        NavItem(label: 'Lead Sourcing', icon: Icons.travel_explore_outlined, route: '/admin/lead-sourcing'),
+        NavItem(label: 'Webhook & Sourcing', icon: Icons.webhook_outlined, route: '/admin/lead-sourcing'),
         NavItem(label: 'Bulk Messaging', icon: Icons.mark_email_unread_outlined, route: '/messaging/bulk'),
-        NavItem(label: 'Message Templates', icon: Icons.library_books_outlined, route: '/admin/templates'),
       ],
     ),
     NavCategory(
-      title: 'ANALYTICS',
+      title: 'REALTORS & TEAM',
       items: [
-        NavItem(label: 'Performance Analytics', icon: Icons.analytics_outlined, route: '/admin/analytics'),
-        NavItem(label: 'Daily Reports', icon: Icons.bar_chart_outlined, route: '/admin/reports'),
+        NavItem(label: 'Partner Network', icon: Icons.handshake_outlined, route: '/admin/partners'),
+        NavItem(label: 'Staff & Attendance', icon: Icons.badge_outlined, route: '/admin/invite-staff'),
+        NavItem(label: 'Agent Tasks', icon: Icons.task_alt_outlined, route: '/admin/tasks'),
         NavItem(label: 'Scale Academy', icon: Icons.school_outlined, route: '/academy'),
       ],
     ),
     NavCategory(
-      title: 'SETTINGS',
+      title: 'FINANCE & ESCROW',
       items: [
-        NavItem(label: 'Agency Branding', icon: Icons.business_outlined, route: '/admin/company-profile'),
-        NavItem(label: 'Subscriptions', icon: Icons.payment_outlined, route: '/admin/subscriptions'),
-        NavItem(label: 'Account Settings', icon: Icons.settings_outlined, route: '/admin/settings'),
+        NavItem(label: 'Deal Transactions', icon: Icons.receipt_long_outlined, route: '/admin/transactions'),
+        NavItem(label: 'Commissions & Splits', icon: Icons.currency_exchange_outlined, route: '/admin/commissions'),
+        NavItem(label: 'Withdrawals', icon: Icons.account_balance_wallet_outlined, route: '/admin/withdrawals'),
+        NavItem(label: 'Analytics & ROI', icon: Icons.analytics_outlined, route: '/admin/analytics'),
+        NavItem(label: 'Subscriptions & Plan', icon: Icons.payment_outlined, route: '/admin/subscriptions'),
+        NavItem(label: 'Settings', icon: Icons.settings_outlined, route: '/admin/settings'),
       ],
     ),
   ];

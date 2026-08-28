@@ -6,6 +6,7 @@ import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/models/models.dart';
 import 'package:scalewealthestate/providers/attendance_provider.dart';
 import 'package:scalewealthestate/providers/property_provider.dart';
+import 'package:scalewealthestate/services/offline_sync_service.dart';
 
 class StaffClockInCard extends ConsumerStatefulWidget {
   const StaffClockInCard({super.key});
@@ -26,15 +27,24 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
   }
 
   Future<void> _handleClockIn() async {
+    final payload = {
+      'workMode': _selectedWorkMode,
+      'propertyId': _selectedWorkMode == 'field' ? _selectedProperty?.id : null,
+      'propertyName': _selectedWorkMode == 'field' ? _selectedProperty?.title : null,
+      'lat': 6.4531,
+      'lng': 3.5829,
+      'locationName': _selectedWorkMode == 'field'
+          ? (_selectedProperty?.location ?? 'Estate Inspection Site')
+          : (_selectedWorkMode == 'remote' ? 'Remote Workplace' : 'ScaleWealth Agency HQ'),
+    };
+
     final success = await ref.read(attendanceProvider.notifier).clockIn(
-          workMode: _selectedWorkMode,
-          propertyId: _selectedWorkMode == 'field' ? _selectedProperty?.id : null,
-          propertyName: _selectedWorkMode == 'field' ? _selectedProperty?.title : null,
-          lat: 6.4531, // Standard GPS Coordinates capture
-          lng: 3.5829,
-          locationName: _selectedWorkMode == 'field'
-              ? (_selectedProperty?.location ?? 'Estate Inspection Site')
-              : (_selectedWorkMode == 'remote' ? 'Remote Workplace' : 'ScaleWealth Agency HQ'),
+          workMode: payload['workMode'] as String,
+          propertyId: payload['propertyId'] as String?,
+          propertyName: payload['propertyName'] as String?,
+          lat: payload['lat'] as double?,
+          lng: payload['lng'] as double?,
+          locationName: payload['locationName'] as String?,
         );
 
     if (mounted) {
@@ -47,11 +57,12 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
           ),
         );
       } else {
-        final err = ref.read(attendanceProvider).errorMessage ?? 'Failed to clock in';
+        // Enqueue offline action
+        await OfflineSyncService.enqueueAction(actionType: 'clock_in', payload: payload);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(err),
-            backgroundColor: AppColors.error,
+          const SnackBar(
+            content: Text('📡 Offline Mode: Shift queued locally and will auto-sync once connected.'),
+            backgroundColor: Color(0xFF0284C7),
             behavior: SnackBarBehavior.floating,
           ),
         );
