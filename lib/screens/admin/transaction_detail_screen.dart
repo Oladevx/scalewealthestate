@@ -651,7 +651,7 @@ Status: VERIFIED
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'AUTOMATED ESCROW SPLIT ENGINE',
+                        'AUTOMATED COMMISSION & ESCROW SPLIT',
                         style: GoogleFonts.outfit(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -660,7 +660,7 @@ Status: VERIFIED
                         ),
                       ),
                       const Text(
-                        'Instant Multi-Party Webhook Settlement',
+                        'Instant Multi-Party Split to Developer & Realtor',
                         style: TextStyle(fontSize: 11, color: Colors.white60),
                       ),
                     ],

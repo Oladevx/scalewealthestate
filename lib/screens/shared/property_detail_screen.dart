@@ -15,6 +15,7 @@ import 'package:scalewealthestate/providers/property_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 import 'package:scalewealthestate/core/utils/seo_helper.dart';
 import 'package:scalewealthestate/widgets/plot_allocation_widget.dart';
+import 'package:scalewealthestate/widgets/whatsapp_share_card.dart';
 
 class PropertyDetailScreen extends ConsumerStatefulWidget {
   final String propertyId;
@@ -444,6 +445,13 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                     ),
                     const SizedBox(height: 24),
                   ],
+
+                  // ── 1-Click WhatsApp Client Share Card ──
+                  WhatsAppShareCard(
+                    property: property,
+                    agentProfile: ref.watch(authProvider).profile,
+                  ),
+                  const SizedBox(height: 20),
 
                   // ── Referral generation card (Partners only) ──
                   if (isUserPartner) ...[

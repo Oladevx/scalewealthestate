@@ -11,6 +11,7 @@ import 'package:scalewealthestate/providers/notification_provider.dart';
 import 'package:scalewealthestate/providers/property_provider.dart';
 import 'package:scalewealthestate/widgets/digital_contract_signer_modal.dart';
 import 'package:scalewealthestate/widgets/realtor_leaderboard_widget.dart';
+import 'package:scalewealthestate/widgets/staff_clock_in_card.dart';
 
 class PartnerDashboardScreen extends ConsumerWidget {
   const PartnerDashboardScreen({super.key});
@@ -149,7 +150,11 @@ class PartnerDashboardScreen extends ConsumerWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 20),
+
+                // ── 1-Tap Duty Clock-In Card ──
+                const StaffClockInCard(),
+                const SizedBox(height: 24),
 
                 // ── Summary Cards Grid ──
                 GridView.count(
@@ -182,7 +187,7 @@ class PartnerDashboardScreen extends ConsumerWidget {
                       title: 'Available Balance',
                       value: '₦${_formatAmount(dashboardState.partnerAvailableBalance)}',
                       icon: Icons.account_balance_wallet_outlined,
-                      color: Colors.purple,
+                      color: AppColors.primary,
                     ),
                   ],
                 ),
@@ -201,17 +206,35 @@ class PartnerDashboardScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _buildActionButton(
-                        icon: Icons.home_work_outlined,
-                        label: 'Listings',
+                        icon: Icons.share_rounded,
+                        label: 'Share Deals',
                         onTap: () => context.go('/partner/properties'),
+                        color: const Color(0xFF25D366),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildActionButton(
+                        icon: Icons.radar_rounded,
+                        label: 'Demand Feed',
+                        onTap: () => context.go('/scalematch/demand-feed'),
                         color: AppColors.accent,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _buildActionButton(
+                        icon: Icons.wallet_giftcard_rounded,
+                        label: 'My Wallet',
+                        onTap: () => context.go('/partner/earnings'),
+                        color: Colors.purple,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildActionButton(
                         icon: Icons.draw_rounded,
-                        label: 'Sign Contract',
+                        label: 'Sign Deed',
                         onTap: () {
                           final properties = ref.read(propertyProvider).properties;
                           if (properties.isNotEmpty) {
@@ -230,34 +253,6 @@ class PartnerDashboardScreen extends ConsumerWidget {
                           }
                         },
                         color: const Color(0xFF047857),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildActionButton(
-                        icon: Icons.wallet_giftcard_rounded,
-                        label: 'Wallet',
-                        onTap: () => context.go('/partner/earnings'),
-                        color: Colors.purple,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildActionButton(
-                        icon: Icons.copy_rounded,
-                        label: 'Referral',
-                        onTap: () {
-                          if (profile?.referralCode != null) {
-                            Clipboard.setData(ClipboardData(text: profile!.referralCode!));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Referral Code Copied: ${profile.referralCode}'),
-                                backgroundColor: AppColors.accent,
-                              ),
-                            );
-                          }
-                        },
-                        color: Colors.teal,
                       ),
                     ),
                   ],

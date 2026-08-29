@@ -950,6 +950,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: '/buyer/find-house',
+                name: 'buyerFindHouse',
+                builder: (context, state) => const HouseHunterRequestScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/buyer/inspections',
                 name: 'buyerInspections',
                 builder: (context, state) => const BuyerInspectionsScreen(),

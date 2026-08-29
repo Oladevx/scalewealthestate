@@ -49,17 +49,22 @@ class BuyerShell extends StatelessWidget {
             NavigationDestination(
               icon: Icon(Icons.search_outlined),
               selectedIcon: Icon(Icons.search_rounded, color: AppColors.accent),
-              label: AppStrings.browse,
+              label: 'Explore',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.radar_outlined),
+              selectedIcon: Icon(Icons.radar_rounded, color: AppColors.accent),
+              label: 'Find House',
             ),
             NavigationDestination(
               icon: Icon(Icons.calendar_today_outlined),
               selectedIcon: Icon(Icons.calendar_today_rounded, color: AppColors.accent),
-              label: AppStrings.inspections,
+              label: 'Viewings',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person_rounded, color: AppColors.accent),
-              label: AppStrings.profile,
+              label: 'Profile',
             ),
           ],
         ),
