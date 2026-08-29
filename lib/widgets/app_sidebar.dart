@@ -36,6 +36,7 @@ class AppSidebar extends ConsumerWidget {
     NavCategory(
       title: 'PIPELINE & DEALS',
       items: [
+        NavItem(label: 'ScaleMatch (Rent & Find)', icon: Icons.travel_explore_rounded, route: '/scalematch/requests'),
         NavItem(label: 'Leads CRM', icon: Icons.assignment_outlined, route: '/admin/leads'),
         NavItem(label: 'Inspections Hub', icon: Icons.calendar_today_outlined, route: '/admin/inspections'),
         NavItem(label: 'Inspection Calendar', icon: Icons.calendar_month_outlined, route: '/admin/inspections/calendar'),
@@ -46,6 +47,7 @@ class AppSidebar extends ConsumerWidget {
     NavCategory(
       title: 'REALTORS & TEAM',
       items: [
+        NavItem(label: 'Tenant Demand Feed', icon: Icons.radar_rounded, route: '/scalematch/demand-feed'),
         NavItem(label: 'Partner Network', icon: Icons.handshake_outlined, route: '/admin/partners'),
         NavItem(label: 'Staff & Attendance', icon: Icons.badge_outlined, route: '/admin/invite-staff'),
         NavItem(label: 'Agent Tasks', icon: Icons.task_alt_outlined, route: '/admin/tasks'),

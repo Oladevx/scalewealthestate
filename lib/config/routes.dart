@@ -83,6 +83,8 @@ import 'package:scalewealthestate/screens/admin/meta_leads_settings_screen.dart'
 import 'package:scalewealthestate/screens/admin/lead_sourcing_screen.dart';
 import 'package:scalewealthestate/screens/shared/system_status_screen.dart';
 import 'package:scalewealthestate/screens/shared/changelog_screen.dart';
+import 'package:scalewealthestate/screens/buyer/house_hunter_request_screen.dart';
+import 'package:scalewealthestate/screens/partner/agent_demand_feed_screen.dart';
 
 
 
@@ -300,6 +302,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/changelog',
         name: 'changelog',
         builder: (context, state) => const ChangelogScreen(),
+      ),
+      GoRoute(
+        path: '/scalematch/requests',
+        name: 'scaleMatchRequests',
+        builder: (context, state) => const HouseHunterRequestScreen(),
+      ),
+      GoRoute(
+        path: '/scalematch/demand-feed',
+        name: 'scaleMatchDemandFeed',
+        builder: (context, state) => const AgentDemandFeedScreen(),
       ),
 
       // ── Auth routes (no shell) ──────────────────────────────────────────

@@ -15,4 +15,5 @@ export 'message_template.dart';
 export 'task.dart';
 export 'lead_activity.dart';
 export 'attendance_record.dart';
+export 'house_request.dart';
 
