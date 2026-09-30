@@ -134,6 +134,9 @@ class CompanyNotifier extends Notifier<CompanyState> {
     String? smtpPassword,
     String? smtpSenderName,
     String? smtpSenderEmail,
+    double? officeLat,
+    double? officeLng,
+    double? officeRadiusMeters,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
@@ -172,6 +175,9 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'smtp_password': smtpPassword,
         'smtp_sender_name': smtpSenderName,
         'smtp_sender_email': smtpSenderEmail,
+        'office_lat': officeLat,
+        'office_lng': officeLng,
+        'office_radius_meters': officeRadiusMeters ?? 300.0,
       };
 
       final insertedComp = await _supabaseService.insert('companies', newCompanyData);
@@ -231,6 +237,9 @@ class CompanyNotifier extends Notifier<CompanyState> {
     String? smtpPassword,
     String? smtpSenderName,
     String? smtpSenderEmail,
+    double? officeLat,
+    double? officeLng,
+    double? officeRadiusMeters,
   }) async {
     final companyId = state.company?.id;
     if (companyId == null) {
@@ -261,6 +270,9 @@ class CompanyNotifier extends Notifier<CompanyState> {
         smtpPassword: smtpPassword,
         smtpSenderName: smtpSenderName,
         smtpSenderEmail: smtpSenderEmail,
+        officeLat: officeLat,
+        officeLng: officeLng,
+        officeRadiusMeters: officeRadiusMeters,
       );
     }
 
@@ -298,6 +310,9 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'smtp_password': smtpPassword,
         'smtp_sender_name': smtpSenderName,
         'smtp_sender_email': smtpSenderEmail,
+        'office_lat': officeLat,
+        'office_lng': officeLng,
+        'office_radius_meters': officeRadiusMeters ?? 300.0,
       });
       state = CompanyState(company: Company.fromJson(updatedData), isLoading: false);
       return true;

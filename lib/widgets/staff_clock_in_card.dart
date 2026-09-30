@@ -162,7 +162,7 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Your live GPS location indicates you are approximately ${LocationHelper.formatDistance(distance)} away from the office building (Suite 2, Shema complex, Asokoro extension).\n\nIn-office clock-in is strictly blocked from outside the office premises (allowed perimeter is ${allowedRadius.toInt()}m).',
+                    'Your live GPS location indicates you are approximately ${LocationHelper.formatDistance(distance)} away from the ${company?.address != null && company!.address!.trim().isNotEmpty ? company.address!.trim() : "office premises"}.\n\nIn-office clock-in is strictly blocked from outside the office premises (allowed perimeter is ${allowedRadius.toInt()}m).',
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                 ],
