@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/core/utils/validators.dart';
+import 'package:scalewealthestate/models/models.dart';
 import 'package:scalewealthestate/providers/company_provider.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
@@ -38,25 +39,47 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
   bool _waEnabled = false;
   bool _isTestingWhatsApp = false;
 
+  void _populateControllers(Company company) {
+    _nameController.text = company.name;
+    _emailController.text = company.email ?? '';
+    _phoneController.text = company.phone ?? '';
+    _addressController.text = company.address ?? '';
+    _logoUrl = company.logoUrl;
+    _fbPixelIdController.text = company.fbPixelId ?? '';
+    _fbCapiTokenController.text = company.fbCapiToken ?? '';
+    _lpModuleEnabled = company.lpModuleEnabled;
+    _waPhoneIdController.text = company.whatsappPhoneNumberId ?? '';
+    _waWabaIdController.text = company.whatsappWabaId ?? '';
+    _waTokenController.text = company.whatsappAccessToken ?? '';
+    _waTemplateController.text = company.whatsappTemplateName.isNotEmpty ? company.whatsappTemplateName : 'property_inquiry_auto';
+    _waEnabled = company.whatsappEnabled;
+    _customDomainController.text = company.customDomain ?? '';
+  }
+
   @override
   void initState() {
     super.initState();
     final company = ref.read(companyProvider).company;
     if (company != null) {
-      _nameController.text = company.name;
-      _emailController.text = company.email ?? '';
-      _phoneController.text = company.phone ?? '';
-      _addressController.text = company.address ?? '';
-      _logoUrl = company.logoUrl;
-      _fbPixelIdController.text = company.fbPixelId ?? '';
-      _fbCapiTokenController.text = company.fbCapiToken ?? '';
-      _lpModuleEnabled = company.lpModuleEnabled;
-      _waPhoneIdController.text = company.whatsappPhoneNumberId ?? '';
-      _waWabaIdController.text = company.whatsappWabaId ?? '';
-      _waTokenController.text = company.whatsappAccessToken ?? '';
-      _waTemplateController.text = company.whatsappTemplateName.isNotEmpty ? company.whatsappTemplateName : 'property_inquiry_auto';
-      _waEnabled = company.whatsappEnabled;
-      _customDomainController.text = company.customDomain ?? '';
+      _populateControllers(company);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final profile = ref.read(authProvider).profile;
+        final companyId = profile?.companyId ?? ref.read(selectedCompanyIdProvider);
+        if (companyId != null) {
+          ref.read(companyProvider.notifier).loadCompany(companyId);
+        } else {
+          try {
+            final companies = await ref.read(allCompaniesProvider.future);
+            if (companies.isNotEmpty && mounted) {
+              ref.read(selectedCompanyIdProvider.notifier).select(companies.first.id);
+              ref.read(companyProvider.notifier).loadCompany(companies.first.id);
+            }
+          } catch (e) {
+            debugPrint('Failed to auto-select company: $e');
+          }
+        }
+      });
     }
   }
 
@@ -78,7 +101,15 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
 
   Future<void> _pickAndUploadLogo() async {
     final company = ref.read(companyProvider).company;
-    if (company == null) return;
+    if (company == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter and save your company name first before uploading a logo.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     if (company.subscriptionTier == 'free') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -206,6 +237,7 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
   Future<void> _handleSave() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final isNew = ref.read(companyProvider).company == null;
     final success = await ref.read(companyProvider.notifier).updateCompany(
           name: _nameController.text.trim(),
           email: _emailController.text.trim(),
@@ -225,12 +257,14 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
 
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Company profile saved successfully!'),
+        SnackBar(
+          content: Text(isNew ? 'Agency profile created successfully!' : 'Company profile saved successfully!'),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      Navigator.of(context).pop();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
     } else if (mounted) {
       final error = ref.read(companyProvider).errorMessage ?? 'Failed to save';
       ScaffoldMessenger.of(context).showSnackBar(
@@ -245,8 +279,18 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<CompanyState>(companyProvider, (prev, next) {
+      if (next.company != null && (prev?.company == null || prev?.company?.id != next.company?.id)) {
+        _populateControllers(next.company!);
+      }
+    });
+
     final theme = Theme.of(context);
     final state = ref.watch(companyProvider);
+
+    if (state.company != null && _nameController.text.isEmpty) {
+      _populateControllers(state.company!);
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -257,43 +301,49 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
         foregroundColor: AppColors.textPrimary,
         centerTitle: true,
       ),
-      body: state.company == null
-          ? Center(
-              child: state.errorMessage != null
-                  ? Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 48),
-                          const SizedBox(height: 16),
-                          Text(
-                            state.errorMessage!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.textSecondary),
-                          ),
+      body: state.isLoading
+          ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
+          : state.errorMessage != null && state.company == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 48),
+                        const SizedBox(height: 16),
+                        Text(
+                          state.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton(
+                          onPressed: () {
+                            final companyId = ref.read(authProvider).profile?.companyId;
+                            if (companyId != null) {
+                              ref.read(companyProvider.notifier).loadCompany(companyId);
+                            } else {
+                              setState(() {});
+                            }
+                          },
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (state.company == null) ...[
+                          _buildNoCompanyBanner(),
                           const SizedBox(height: 24),
-                          ElevatedButton(
-                            onPressed: () {
-                              final companyId = ref.read(authProvider).profile?.companyId;
-                              if (companyId != null) {
-                                ref.read(companyProvider.notifier).loadCompany(companyId);
-                              }
-                            },
-                            child: const Text('Retry'),
-                          ),
                         ],
-                      ),
-                    )
-                  : const CircularProgressIndicator(color: AppColors.accent),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
                     // ── Logo Upload Section ──
                     Center(
                       child: Stack(
@@ -355,139 +405,44 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                     ),
                     const SizedBox(height: 32),
 
-                    // ── Company Code display for partners invitation ──
-                    Card(
-                      color: AppColors.surface,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(color: AppColors.border),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.vpn_key_rounded, color: AppColors.accent, size: 20),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Company Code (Tenant ID)',
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.copy_rounded, color: AppColors.accent),
-                                  tooltip: 'Copy Company Code',
-                                  onPressed: () {
-                                    Clipboard.setData(ClipboardData(text: state.company!.id));
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Company Code copied to clipboard!'),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            SelectableText(
-                              state.company!.id,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Share this code with partners so they can join your agency directly when they sign up.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
-                          ],
+                    if (state.company != null) ...[
+                      // ── Company Code display for partners invitation ──
+                      Card(
+                        color: AppColors.surface,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: AppColors.border),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Public Agency Showroom Link Card (Model B) ──
-                    Card(
-                      color: const Color(0xFF0F172A),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.storefront_rounded, color: Color(0xFF38BDF8), size: 20),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
                                     children: [
-                                      const Text(
-                                        'Your Public Agency Showroom (Model B)',
-                                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
-                                      ),
+                                      const Icon(Icons.vpn_key_rounded, color: AppColors.accent, size: 20),
+                                      const SizedBox(width: 8),
                                       Text(
-                                        'Zero competitors • 100% your branded listings',
-                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
+                                        'Company Code (Tenant ID)',
+                                        style: theme.textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.textPrimary,
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: Colors.black38,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: SelectableText(
-                                      'https://scalewealthestate.web.app/#/agency/${state.company?.slug ?? state.company?.id ?? ''}',
-                                      style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12, fontFamily: 'monospace'),
-                                    ),
-                                  ),
                                   IconButton(
-                                    icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 18),
-                                    tooltip: 'Copy Showroom Link',
+                                    icon: const Icon(Icons.copy_rounded, color: AppColors.accent),
+                                    tooltip: 'Copy Company Code',
                                     onPressed: () {
-                                      final url = 'https://scalewealthestate.web.app/#/agency/${state.company?.slug ?? state.company?.id ?? ''}';
-                                      Clipboard.setData(ClipboardData(text: url));
+                                      Clipboard.setData(ClipboardData(text: state.company!.id));
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
-                                          content: Text('📋 Showroom link copied! Paste it in your Instagram bio or ads.'),
-                                          backgroundColor: Color(0xFF047857),
+                                          content: Text('Company Code copied to clipboard!'),
                                           behavior: SnackBarBehavior.floating,
                                         ),
                                       );
@@ -495,16 +450,113 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(height: 10),
-                            const Text(
-                              'Paste this link in your Instagram bio, Facebook ads, and WhatsApp status to send clients directly to your agency showroom.',
-                              style: TextStyle(color: Colors.white60, fontSize: 11),
-                            ),
-                          ],
+                              const SizedBox(height: 8),
+                              SelectableText(
+                                state.company!.id,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Share this code with partners so they can join your agency directly when they sign up.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+
+                      // ── Public Agency Showroom Link Card (Model B) ──
+                      Card(
+                        color: const Color(0xFF0F172A),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.storefront_rounded, color: Color(0xFF38BDF8), size: 20),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Your Public Agency Showroom (Model B)',
+                                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                                        ),
+                                        Text(
+                                          'Zero competitors • 100% your branded listings',
+                                          style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: Colors.black38,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: Colors.white12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: SelectableText(
+                                        'https://scalewealthestate.web.app/#/agency/${state.company?.slug ?? state.company?.id ?? ''}',
+                                        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12, fontFamily: 'monospace'),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 18),
+                                      tooltip: 'Copy Showroom Link',
+                                      onPressed: () {
+                                        final url = 'https://scalewealthestate.web.app/#/agency/${state.company?.slug ?? state.company?.id ?? ''}';
+                                        Clipboard.setData(ClipboardData(text: url));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('📋 Showroom link copied! Paste it in your Instagram bio or ads.'),
+                                            backgroundColor: Color(0xFF047857),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Paste this link in your Instagram bio, Facebook ads, and WhatsApp status to send clients directly to your agency showroom.',
+                                style: TextStyle(color: Colors.white60, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     if (state.company?.subscriptionTier == 'free') ...[
                       const SizedBox(height: 12),
                       Container(
@@ -806,7 +858,7 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                                 elevation: 0,
                               ),
                               child: Text(
-                                'Save Settings',
+                                state.company == null ? 'Create Agency Profile' : 'Save Settings',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: AppColors.textOnAccent,
                                   fontWeight: FontWeight.bold,
@@ -818,6 +870,93 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildNoCompanyBanner() {
+    final allCompaniesAsync = ref.watch(allCompaniesProvider);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.business_rounded, color: AppColors.accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Set Up Agency Profile',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Your account does not have an active agency profile linked yet. Enter your agency details below to create your profile and activate your dedicated showroom link.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4),
+          ),
+          allCompaniesAsync.when(
+            data: (companies) {
+              if (companies.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Row(
+                  children: [
+                    const Text('Or manage: ', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          filled: true,
+                          fillColor: AppColors.surface,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        hint: const Text('Select existing agency', style: TextStyle(fontSize: 12)),
+                        items: companies.map((c) {
+                          return DropdownMenuItem(
+                            value: c.id,
+                            child: Text(c.name, style: const TextStyle(fontSize: 12)),
+                          );
+                        }).toList(),
+                        onChanged: (selectedId) {
+                          if (selectedId != null) {
+                            ref.read(selectedCompanyIdProvider.notifier).select(selectedId);
+                            ref.read(companyProvider.notifier).loadCompany(selectedId);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
+          ),
+        ],
+      ),
     );
   }
 

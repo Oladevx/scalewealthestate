@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scalewealthestate/config/supabase_config.dart';
 import 'package:scalewealthestate/models/models.dart';
+import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 
 class CompanyState {
@@ -51,9 +54,17 @@ class CompanyNotifier extends Notifier<CompanyState> {
   CompanyState build() {
     _supabaseService = ref.watch(supabaseServiceProvider);
     
-    final companyId = ref.watch(selectedCompanyIdProvider);
+    final selectedId = ref.watch(selectedCompanyIdProvider);
+    final authState = ref.watch(authProvider);
+    final userCompanyId = authState.profile?.companyId ?? authState.company?.id;
+    final companyId = selectedId ?? userCompanyId;
 
     if (companyId != null) {
+      if (authState.company?.id == companyId && _loadedCompanyId != companyId) {
+        _loadedCompanyId = companyId;
+        _lastState = CompanyState(company: authState.company, isLoading: false);
+        return _lastState!;
+      }
       if (_loadedCompanyId != companyId) {
         _loadedCompanyId = companyId;
         _lastState = null;
@@ -64,6 +75,9 @@ class CompanyNotifier extends Notifier<CompanyState> {
     } else {
       _loadedCompanyId = null;
       _lastState = null;
+      if (authState.isLoading) {
+        return const CompanyState(isLoading: true);
+      }
       return const CompanyState();
     }
   }
@@ -83,12 +97,81 @@ class CompanyNotifier extends Notifier<CompanyState> {
     try {
       final data = await _supabaseService.getById('companies', companyId);
       if (data != null) {
+        _loadedCompanyId = companyId;
         state = CompanyState(company: Company.fromJson(data), isLoading: false);
       } else {
         state = const CompanyState(errorMessage: 'Company details not found.', isLoading: false);
       }
     } catch (e) {
       state = CompanyState(errorMessage: e.toString(), isLoading: false);
+    }
+  }
+
+  Future<bool> createCompany({
+    required String name,
+    String? email,
+    String? phone,
+    String? address,
+    String? logoUrl,
+    String? fbPixelId,
+    String? fbCapiToken,
+    bool lpModuleEnabled = true,
+    String? whatsappPhoneNumberId,
+    String? whatsappWabaId,
+    String? whatsappAccessToken,
+    bool whatsappEnabled = false,
+    String whatsappTemplateName = 'property_inquiry_auto',
+    String? customDomain,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final slugBase = name
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]'), '-')
+          .replaceAll(RegExp(r'-+'), '-')
+          .trim();
+      final slug = '$slugBase-${DateTime.now().millisecondsSinceEpoch % 10000}';
+
+      final newCompanyData = {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'address': address,
+        'logo_url': logoUrl,
+        'fb_pixel_id': fbPixelId,
+        'fb_capi_token': fbCapiToken,
+        'lp_module_enabled': lpModuleEnabled,
+        'whatsapp_phone_number_id': whatsappPhoneNumberId,
+        'whatsapp_waba_id': whatsappWabaId,
+        'whatsapp_access_token': whatsappAccessToken,
+        'whatsapp_enabled': whatsappEnabled,
+        'whatsapp_template_name': whatsappTemplateName,
+        'custom_domain': customDomain,
+        'slug': slug,
+      };
+
+      final insertedComp = await _supabaseService.insert('companies', newCompanyData);
+      final newComp = Company.fromJson(insertedComp);
+
+      // Link new company to user profile if user has none
+      final currentUser = SupabaseConfig.client.auth.currentUser;
+      if (currentUser != null) {
+        try {
+          await _supabaseService.update('profiles', currentUser.id, {
+            'company_id': newComp.id,
+          });
+        } catch (e) {
+          debugPrint('Error linking profile to new company: $e');
+        }
+      }
+
+      ref.read(selectedCompanyIdProvider.notifier).select(newComp.id);
+      _loadedCompanyId = newComp.id;
+      state = CompanyState(company: newComp, isLoading: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return false;
     }
   }
 
@@ -114,7 +197,24 @@ class CompanyNotifier extends Notifier<CompanyState> {
     String? metaWebhookVerifyToken,
   }) async {
     final companyId = state.company?.id;
-    if (companyId == null) return false;
+    if (companyId == null) {
+      return createCompany(
+        name: name,
+        email: email,
+        phone: phone,
+        address: address,
+        logoUrl: logoUrl,
+        fbPixelId: fbPixelId,
+        fbCapiToken: fbCapiToken,
+        lpModuleEnabled: lpModuleEnabled ?? true,
+        whatsappPhoneNumberId: whatsappPhoneNumberId,
+        whatsappWabaId: whatsappWabaId,
+        whatsappAccessToken: whatsappAccessToken,
+        whatsappEnabled: whatsappEnabled ?? false,
+        whatsappTemplateName: whatsappTemplateName ?? 'property_inquiry_auto',
+        customDomain: customDomain,
+      );
+    }
 
     state = state.copyWith(isLoading: true);
     try {
@@ -126,14 +226,14 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'logo_url': logoUrl,
         'fb_pixel_id': fbPixelId,
         'fb_capi_token': fbCapiToken,
-        'lp_module_enabled': ?lpModuleEnabled,
+        'lp_module_enabled': lpModuleEnabled,
         'whatsapp_phone_number_id': whatsappPhoneNumberId,
         'whatsapp_waba_id': whatsappWabaId,
         'whatsapp_access_token': whatsappAccessToken,
-        'whatsapp_enabled': ?whatsappEnabled,
+        'whatsapp_enabled': whatsappEnabled,
         'whatsapp_template_name': whatsappTemplateName,
         'custom_domain': customDomain,
-        'meta_lead_enabled': ?metaLeadEnabled,
+        'meta_lead_enabled': metaLeadEnabled,
         'meta_page_id': metaPageId,
         'meta_app_secret': metaAppSecret,
         'meta_page_access_token': metaPageAccessToken,
