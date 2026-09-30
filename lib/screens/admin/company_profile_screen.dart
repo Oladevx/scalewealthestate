@@ -31,6 +31,25 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
   final _waTemplateController = TextEditingController();
   final _customDomainController = TextEditingController();
   
+  // SmartSMS Solutions Controllers
+  final _smartSmsApiKeyController = TextEditingController();
+  final _smartSmsSenderIdController = TextEditingController(text: 'ScaleWealth');
+  bool _obscureSmsToken = true;
+
+  // Bulk Email Broadcasting Controllers
+  String _emailProvider = 'simulation';
+  final _brevoApiKeyController = TextEditingController();
+  final _brevoSenderNameController = TextEditingController();
+  final _brevoSenderEmailController = TextEditingController();
+  final _smtpHostController = TextEditingController();
+  final _smtpPortController = TextEditingController(text: '587');
+  final _smtpUsernameController = TextEditingController();
+  final _smtpPasswordController = TextEditingController();
+  final _smtpSenderNameController = TextEditingController();
+  final _smtpSenderEmailController = TextEditingController();
+  bool _obscureBrevoKey = true;
+  bool _obscureSmtpPassword = true;
+
   String? _logoUrl;
   bool _isUploadingLogo = false;
   bool _obscureCapiToken = true;
@@ -54,6 +73,18 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
     _waTemplateController.text = company.whatsappTemplateName.isNotEmpty ? company.whatsappTemplateName : 'property_inquiry_auto';
     _waEnabled = company.whatsappEnabled;
     _customDomainController.text = company.customDomain ?? '';
+    _smartSmsApiKeyController.text = company.smartSmsApiKey ?? '';
+    _smartSmsSenderIdController.text = company.smartSmsSenderId ?? 'ScaleWealth';
+    _emailProvider = company.emailProvider ?? 'simulation';
+    _brevoApiKeyController.text = company.brevoApiKey ?? '';
+    _brevoSenderNameController.text = company.brevoSenderName ?? '';
+    _brevoSenderEmailController.text = company.brevoSenderEmail ?? '';
+    _smtpHostController.text = company.smtpHost ?? '';
+    _smtpPortController.text = (company.smtpPort ?? 587).toString();
+    _smtpUsernameController.text = company.smtpUsername ?? '';
+    _smtpPasswordController.text = company.smtpPassword ?? '';
+    _smtpSenderNameController.text = company.smtpSenderName ?? '';
+    _smtpSenderEmailController.text = company.smtpSenderEmail ?? '';
   }
 
   @override
@@ -96,6 +127,17 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
     _waTokenController.dispose();
     _waTemplateController.dispose();
     _customDomainController.dispose();
+    _smartSmsApiKeyController.dispose();
+    _smartSmsSenderIdController.dispose();
+    _brevoApiKeyController.dispose();
+    _brevoSenderNameController.dispose();
+    _brevoSenderEmailController.dispose();
+    _smtpHostController.dispose();
+    _smtpPortController.dispose();
+    _smtpUsernameController.dispose();
+    _smtpPasswordController.dispose();
+    _smtpSenderNameController.dispose();
+    _smtpSenderEmailController.dispose();
     super.dispose();
   }
 
@@ -251,8 +293,19 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
           whatsappWabaId: _waWabaIdController.text.trim().isNotEmpty ? _waWabaIdController.text.trim() : null,
           whatsappAccessToken: _waTokenController.text.trim().isNotEmpty ? _waTokenController.text.trim() : null,
           whatsappEnabled: _waEnabled,
-          whatsappTemplateName: _waTemplateController.text.trim().isNotEmpty ? _waTemplateController.text.trim() : 'property_inquiry_auto',
           customDomain: _customDomainController.text.trim().isNotEmpty ? _customDomainController.text.trim() : null,
+          smartSmsApiKey: _smartSmsApiKeyController.text.trim().isNotEmpty ? _smartSmsApiKeyController.text.trim() : null,
+          smartSmsSenderId: _smartSmsSenderIdController.text.trim().isNotEmpty ? _smartSmsSenderIdController.text.trim() : 'ScaleWealth',
+          emailProvider: _emailProvider,
+          brevoApiKey: _brevoApiKeyController.text.trim().isNotEmpty ? _brevoApiKeyController.text.trim() : null,
+          brevoSenderName: _brevoSenderNameController.text.trim().isNotEmpty ? _brevoSenderNameController.text.trim() : null,
+          brevoSenderEmail: _brevoSenderEmailController.text.trim().isNotEmpty ? _brevoSenderEmailController.text.trim() : null,
+          smtpHost: _smtpHostController.text.trim().isNotEmpty ? _smtpHostController.text.trim() : null,
+          smtpPort: int.tryParse(_smtpPortController.text.trim()) ?? 587,
+          smtpUsername: _smtpUsernameController.text.trim().isNotEmpty ? _smtpUsernameController.text.trim() : null,
+          smtpPassword: _smtpPasswordController.text.trim().isNotEmpty ? _smtpPasswordController.text.trim() : null,
+          smtpSenderName: _smtpSenderNameController.text.trim().isNotEmpty ? _smtpSenderNameController.text.trim() : null,
+          smtpSenderEmail: _smtpSenderEmailController.text.trim().isNotEmpty ? _smtpSenderEmailController.text.trim() : null,
         );
 
     if (success && mounted) {
@@ -472,7 +525,7 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // ── Public Agency Showroom Link Card (Model B) ──
+                      // ── Public Agency Showroom Link Card ──
                       Card(
                         color: const Color(0xFF0F172A),
                         elevation: 0,
@@ -501,11 +554,11 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         const Text(
-                                          'Your Public Agency Showroom (Model B)',
+                                          'Public Agency Showroom & Catalog Link',
                                           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
                                         ),
                                         Text(
-                                          'Zero competitors • 100% your branded listings',
+                                          'Share with clients to browse all your verified properties under your agency branding',
                                           style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
                                         ),
                                       ],
@@ -549,7 +602,7 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                               ),
                               const SizedBox(height: 10),
                               const Text(
-                                'Paste this link in your Instagram bio, Facebook ads, and WhatsApp status to send clients directly to your agency showroom.',
+                                'Paste this link in your Instagram bio, Facebook ads, and WhatsApp status to send clients directly to your agency portal.',
                                 style: TextStyle(color: Colors.white60, fontSize: 11),
                               ),
                             ],
@@ -840,6 +893,229 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                       ),
                       const SizedBox(height: 40),
                     ],
+
+                    // ── SmartSMS Solutions Gateway (Bulk SMS) ──
+                    Text(
+                      'SmartSMS Solutions Gateway (Bulk SMS)',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Configure your SmartSMS Solutions credentials for automated client SMS alerts, inspection bookings, and marketing broadcasts.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _smartSmsApiKeyController,
+                      keyboardType: TextInputType.text,
+                      obscureText: _obscureSmsToken,
+                      decoration: _inputDecoration(
+                        label: 'SmartSMS API Token',
+                        icon: Icons.sms_outlined,
+                      ).copyWith(
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureSmsToken ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            color: AppColors.textTertiary,
+                          ),
+                          onPressed: () {
+                            setState(() => _obscureSmsToken = !_obscureSmsToken);
+                          },
+                        ),
+                        helperText: 'Obtained from your smartsmssolutions.com developer dashboard.',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _smartSmsSenderIdController,
+                      keyboardType: TextInputType.text,
+                      maxLength: 11,
+                      decoration: _inputDecoration(
+                        label: 'SmartSMS Approved Sender ID',
+                        icon: Icons.badge_outlined,
+                      ).copyWith(
+                        helperText: 'Max 11 alphanumeric characters approved on your SmartSMS account (e.g. ScaleWealth).',
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // ── Bulk Email Broadcasting & Transactional Mailer ──
+                    Text(
+                      'Bulk Email & Transactional Mailer Gateway',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Configure your email broadcasting engine for newsletters, investor briefs, and transactional notifications.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    DropdownButtonFormField<String>(
+                      initialValue: _emailProvider,
+                      decoration: _inputDecoration(
+                        label: 'Email Provider Engine',
+                        icon: Icons.email_outlined,
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'simulation',
+                          child: Text('Simulation / Sandbox Mode (Safe testing)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'brevo',
+                          child: Text('Brevo (Sendinblue) API'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'smtp',
+                          child: Text('Custom SMTP Server (cPanel, Gmail, Amazon SES)'),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _emailProvider = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    if (_emailProvider == 'brevo') ...[
+                      TextFormField(
+                        controller: _brevoApiKeyController,
+                        keyboardType: TextInputType.text,
+                        obscureText: _obscureBrevoKey,
+                        decoration: _inputDecoration(
+                          label: 'Brevo API Key (v3)',
+                          icon: Icons.vpn_key_outlined,
+                        ).copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureBrevoKey ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              color: AppColors.textTertiary,
+                            ),
+                            onPressed: () {
+                              setState(() => _obscureBrevoKey = !_obscureBrevoKey);
+                            },
+                          ),
+                          helperText: 'API Key from your Brevo / Sendinblue dashboard.',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _brevoSenderNameController,
+                        keyboardType: TextInputType.name,
+                        decoration: _inputDecoration(
+                          label: 'Brevo Sender Name',
+                          icon: Icons.person_outline,
+                        ).copyWith(
+                          helperText: 'Name displayed in recipient\'s inbox (e.g. ScaleWealth Estates).',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _brevoSenderEmailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: _inputDecoration(
+                          label: 'Brevo Verified Sender Email',
+                          icon: Icons.alternate_email_outlined,
+                        ).copyWith(
+                          helperText: 'Must be a verified sender in your Brevo account.',
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                    ],
+
+                    if (_emailProvider == 'smtp') ...[
+                      TextFormField(
+                        controller: _smtpHostController,
+                        keyboardType: TextInputType.url,
+                        decoration: _inputDecoration(
+                          label: 'SMTP Host / Server',
+                          icon: Icons.dns_outlined,
+                        ).copyWith(
+                          helperText: 'e.g. smtp.gmail.com or mail.youragency.com',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _smtpPortController,
+                        keyboardType: TextInputType.number,
+                        decoration: _inputDecoration(
+                          label: 'SMTP Port',
+                          icon: Icons.numbers_outlined,
+                        ).copyWith(
+                          helperText: 'Typically 587 (TLS) or 465 (SSL).',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _smtpUsernameController,
+                        keyboardType: TextInputType.text,
+                        decoration: _inputDecoration(
+                          label: 'SMTP Username',
+                          icon: Icons.account_circle_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _smtpPasswordController,
+                        keyboardType: TextInputType.text,
+                        obscureText: _obscureSmtpPassword,
+                        decoration: _inputDecoration(
+                          label: 'SMTP Password',
+                          icon: Icons.lock_outline,
+                        ).copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureSmtpPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              color: AppColors.textTertiary,
+                            ),
+                            onPressed: () {
+                              setState(() => _obscureSmtpPassword = !_obscureSmtpPassword);
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _smtpSenderNameController,
+                        keyboardType: TextInputType.name,
+                        decoration: _inputDecoration(
+                          label: 'SMTP Sender Name',
+                          icon: Icons.person_outline,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _smtpSenderEmailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: _inputDecoration(
+                          label: 'SMTP From Email',
+                          icon: Icons.alternate_email_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                    ],
+                    const SizedBox(height: 24),
 
                     // ── Save Button ──
                     SizedBox(

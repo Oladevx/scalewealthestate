@@ -122,6 +122,18 @@ class CompanyNotifier extends Notifier<CompanyState> {
     bool whatsappEnabled = false,
     String whatsappTemplateName = 'property_inquiry_auto',
     String? customDomain,
+    String? smartSmsApiKey,
+    String? smartSmsSenderId,
+    String? emailProvider,
+    String? brevoApiKey,
+    String? brevoSenderName,
+    String? brevoSenderEmail,
+    String? smtpHost,
+    int? smtpPort,
+    String? smtpUsername,
+    String? smtpPassword,
+    String? smtpSenderName,
+    String? smtpSenderEmail,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
@@ -148,6 +160,18 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'whatsapp_template_name': whatsappTemplateName,
         'custom_domain': customDomain,
         'slug': slug,
+        'smart_sms_api_key': smartSmsApiKey,
+        'smart_sms_sender_id': smartSmsSenderId ?? 'ScaleWealth',
+        'email_provider': emailProvider ?? 'simulation',
+        'brevo_api_key': brevoApiKey,
+        'brevo_sender_name': brevoSenderName,
+        'brevo_sender_email': brevoSenderEmail,
+        'smtp_host': smtpHost,
+        'smtp_port': smtpPort ?? 587,
+        'smtp_username': smtpUsername,
+        'smtp_password': smtpPassword,
+        'smtp_sender_name': smtpSenderName,
+        'smtp_sender_email': smtpSenderEmail,
       };
 
       final insertedComp = await _supabaseService.insert('companies', newCompanyData);
@@ -195,6 +219,18 @@ class CompanyNotifier extends Notifier<CompanyState> {
     String? metaAppSecret,
     String? metaPageAccessToken,
     String? metaWebhookVerifyToken,
+    String? smartSmsApiKey,
+    String? smartSmsSenderId,
+    String? emailProvider,
+    String? brevoApiKey,
+    String? brevoSenderName,
+    String? brevoSenderEmail,
+    String? smtpHost,
+    int? smtpPort,
+    String? smtpUsername,
+    String? smtpPassword,
+    String? smtpSenderName,
+    String? smtpSenderEmail,
   }) async {
     final companyId = state.company?.id;
     if (companyId == null) {
@@ -213,6 +249,18 @@ class CompanyNotifier extends Notifier<CompanyState> {
         whatsappEnabled: whatsappEnabled ?? false,
         whatsappTemplateName: whatsappTemplateName ?? 'property_inquiry_auto',
         customDomain: customDomain,
+        smartSmsApiKey: smartSmsApiKey,
+        smartSmsSenderId: smartSmsSenderId,
+        emailProvider: emailProvider,
+        brevoApiKey: brevoApiKey,
+        brevoSenderName: brevoSenderName,
+        brevoSenderEmail: brevoSenderEmail,
+        smtpHost: smtpHost,
+        smtpPort: smtpPort,
+        smtpUsername: smtpUsername,
+        smtpPassword: smtpPassword,
+        smtpSenderName: smtpSenderName,
+        smtpSenderEmail: smtpSenderEmail,
       );
     }
 
@@ -238,6 +286,18 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'meta_app_secret': metaAppSecret,
         'meta_page_access_token': metaPageAccessToken,
         'meta_webhook_verify_token': metaWebhookVerifyToken,
+        'smart_sms_api_key': smartSmsApiKey,
+        'smart_sms_sender_id': smartSmsSenderId,
+        'email_provider': emailProvider,
+        'brevo_api_key': brevoApiKey,
+        'brevo_sender_name': brevoSenderName,
+        'brevo_sender_email': brevoSenderEmail,
+        'smtp_host': smtpHost,
+        'smtp_port': smtpPort,
+        'smtp_username': smtpUsername,
+        'smtp_password': smtpPassword,
+        'smtp_sender_name': smtpSenderName,
+        'smtp_sender_email': smtpSenderEmail,
       });
       state = CompanyState(company: Company.fromJson(updatedData), isLoading: false);
       return true;
