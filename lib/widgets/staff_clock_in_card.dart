@@ -1,13 +1,18 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:scalewealthestate/core/constants/app_colors.dart';
+import 'package:scalewealthestate/core/utils/browser_location.dart';
+import 'package:scalewealthestate/core/utils/location_helper.dart';
 import 'package:scalewealthestate/models/models.dart';
 import 'package:scalewealthestate/providers/attendance_provider.dart';
+import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/providers/property_provider.dart';
-import 'package:scalewealthestate/services/offline_sync_service.dart';
 
+/// A hero card widget displaying real-time Clock-In / Clock-Out controls,
+/// live working stopwatch timer, and anti-cheat work mode selector.
 class StaffClockInCard extends ConsumerStatefulWidget {
   const StaffClockInCard({super.key});
 
@@ -16,53 +21,189 @@ class StaffClockInCard extends ConsumerStatefulWidget {
 }
 
 class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
-  String _selectedWorkMode = 'office'; // 'office', 'field', 'remote'
-  Property? _selectedProperty;
+  String _selectedMode = 'office'; // 'office', 'field', 'remote'
+  String? _selectedPropertyId;
+  String? _selectedPropertyName;
+  Timer? _liveTimer;
+  Duration _elapsed = Duration.zero;
+  bool _isLocating = false;
 
-  String _formatStopwatch(int totalSeconds) {
-    final hours = (totalSeconds ~/ 3600).toString().padLeft(2, '0');
-    final minutes = ((totalSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+  @override
+  void initState() {
+    super.initState();
+    _startTimerIfClockedIn();
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startTimerIfClockedIn() {
+    _liveTimer?.cancel();
+    _liveTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final session = ref.read(attendanceProvider).todaySession;
+      if (session != null && session.isClockedIn) {
+        if (mounted) {
+          setState(() {
+            _elapsed = DateTime.now().difference(session.clockInAt);
+          });
+        }
+      }
+    });
+  }
+
+  String _formatTimer(Duration d) {
+    final hours = d.inHours.toString().padLeft(2, '0');
+    final minutes = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (d.inSeconds % 60).toString().padLeft(2, '0');
     return '$hours:$minutes:$seconds';
   }
 
   Future<void> _handleClockIn() async {
-    final payload = {
-      'workMode': _selectedWorkMode,
-      'propertyId': _selectedWorkMode == 'field' ? _selectedProperty?.id : null,
-      'propertyName': _selectedWorkMode == 'field' ? _selectedProperty?.title : null,
-      'lat': 6.4531,
-      'lng': 3.5829,
-      'locationName': _selectedWorkMode == 'field'
-          ? (_selectedProperty?.location ?? 'Estate Inspection Site')
-          : (_selectedWorkMode == 'remote' ? 'Remote Workplace' : 'ScaleWealth Agency HQ'),
-    };
+    final notifier = ref.read(attendanceProvider.notifier);
+    final scaffold = ScaffoldMessenger.of(context);
+    final company = ref.read(authProvider).company;
 
-    final success = await ref.read(attendanceProvider.notifier).clockIn(
-          workMode: payload['workMode'] as String,
-          propertyId: payload['propertyId'] as String?,
-          propertyName: payload['propertyName'] as String?,
-          lat: payload['lat'] as double?,
-          lng: payload['lng'] as double?,
-          locationName: payload['locationName'] as String?,
-        );
+    setState(() => _isLocating = true);
+
+    // 1. Fetch live GPS location
+    final loc = await getBrowserCoordinates();
+
+    setState(() => _isLocating = false);
+
+    // 2. Strict Geofence Check for In-Office duty
+    final officeLat = company?.officeLat ?? 9.0345;
+    final officeLng = company?.officeLng ?? 7.5450;
+    final allowedRadius = company?.officeRadiusMeters ?? 300.0;
+
+    if (_selectedMode == 'office') {
+      if (!loc.isSuccess) {
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Row(
+                children: [
+                  Icon(Icons.location_off_rounded, color: AppColors.error),
+                  SizedBox(width: 8),
+                  Text('Location Required'),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'GPS location is required to verify that you are physically at the office premises.',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    loc.errorMessage ?? 'Please allow location permission in your browser.',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      '👉 How to allow:\n1. Tap the lock icon 🔒 or site settings in your browser address bar.\n2. Toggle Location / GPS to "Allow".\n3. Click Clock In again.',
+                      style: TextStyle(fontSize: 11, color: AppColors.accent, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+        return;
+      }
+
+      // Calculate distance to official office building
+      final distance = LocationHelper.calculateDistanceMeters(
+        loc.latitude,
+        loc.longitude,
+        officeLat,
+        officeLng,
+      );
+
+      if (distance > allowedRadius) {
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Row(
+                children: [
+                  Icon(Icons.gpp_bad_rounded, color: AppColors.error, size: 28),
+                  SizedBox(width: 8),
+                  Text('Geofence Alert'),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'You are not physically at the office premises!',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your live GPS location indicates you are approximately ${LocationHelper.formatDistance(distance)} away from the office building (Suite 2, Shema complex, Asokoro extension).\n\nIn-office clock-in is strictly blocked from outside the office premises (allowed perimeter is ${allowedRadius.toInt()}m).',
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Understood'),
+                ),
+              ],
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    final success = await notifier.clockIn(
+      workMode: _selectedMode,
+      propertyId: _selectedMode == 'field' ? _selectedPropertyId : null,
+      propertyName: _selectedMode == 'field' ? _selectedPropertyName : null,
+      locationLat: loc.isSuccess ? loc.latitude : null,
+      locationLng: loc.isSuccess ? loc.longitude : null,
+    );
 
     if (mounted) {
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        _startTimerIfClockedIn();
+        scaffold.showSnackBar(
           const SnackBar(
-            content: Text('🟢 Clocked in successfully! Have a productive shift.'),
-            backgroundColor: AppColors.success,
+            content: Text('🎉 Verified & Clocked in successfully! Have a productive day.'),
+            backgroundColor: Colors.green,
             behavior: SnackBarBehavior.floating,
           ),
         );
       } else {
-        // Enqueue offline action
-        await OfflineSyncService.enqueueAction(actionType: 'clock_in', payload: payload);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('📡 Offline Mode: Shift queued locally and will auto-sync once connected.'),
-            backgroundColor: Color(0xFF0284C7),
+        final err = ref.read(attendanceProvider).errorMessage ?? 'Clock in failed.';
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text(err),
+            backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -70,21 +211,21 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
     }
   }
 
-  Future<void> _showClockOutModal() async {
+  void _showClockOutModal(AttendanceRecord session) {
     final notesController = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
-    final confirmed = await showModalBottomSheet<bool>(
+    showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) {
+      builder: (modalCtx) {
         return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.only(bottom: MediaQuery.of(modalCtx).viewInsets.bottom),
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Form(
@@ -96,75 +237,94 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.assignment_turned_in_rounded, color: AppColors.primary, size: 22),
-                          ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'End Shift & Submit Summary',
-                                style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
-                              ),
-                              const Text('Mandatory Daily Accomplishments', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                            ],
-                          ),
-                        ],
+                      Text(
+                        'End Workday / Clock Out',
+                        style: GoogleFonts.outfit(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(ctx, false),
+                        onPressed: () => Navigator.pop(modalCtx),
                       ),
                     ],
                   ),
-                  const Divider(height: 24),
-                  const Text(
-                    'What did you accomplish today? (Required for timesheet approval)',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.textPrimary),
-                  ),
                   const SizedBox(height: 8),
+                  Text(
+                    'Shift Duration: ${session.durationFormatted} (${session.formattedClockIn} - ${DateFormat('h:mm a').format(DateTime.now())})',
+                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Daily Accomplishments Summary *',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 6),
                   TextFormField(
                     controller: notesController,
                     maxLines: 4,
                     decoration: InputDecoration(
-                      hintText: 'e.g. Conducted 2 client inspections at Graceland Estate, made 15 follow-up calls, closed 1 land reservation.',
-                      hintStyle: const TextStyle(fontSize: 12.5, color: AppColors.textTertiary),
+                      hintText: 'Briefly summarize your daily achievements (e.g. Conducted 2 inspections, followed up with 5 leads, sent 3 proposals)...',
                       filled: true,
-                      fillColor: AppColors.surfaceVariant,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.border)),
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().length < 10) {
-                        return 'Please provide at least 10 characters detailing your accomplishments.';
+                      if (val == null || val.trim().isEmpty) {
+                        return 'Please provide a brief summary before clocking out';
+                      }
+                      if (val.trim().length < 10) {
+                        return 'Summary must be at least 10 characters long';
                       }
                       return null;
                     },
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () {
-                        if (formKey.currentState?.validate() ?? false) {
-                          Navigator.pop(ctx, true);
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        Navigator.pop(modalCtx);
+
+                        final scaffold = ScaffoldMessenger.of(context);
+                        final ok = await ref.read(attendanceProvider.notifier).clockOut(
+                              notes: notesController.text.trim(),
+                            );
+
+                        if (mounted) {
+                          if (ok) {
+                            scaffold.showSnackBar(
+                              const SnackBar(
+                                content: Text('✅ Shift ended. Workday logged successfully!'),
+                                backgroundColor: Colors.green,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          } else {
+                            final err = ref.read(attendanceProvider).errorMessage ?? 'Failed to clock out.';
+                            scaffold.showSnackBar(
+                              SnackBar(
+                                content: Text(err),
+                                backgroundColor: AppColors.error,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
+                        backgroundColor: AppColors.error,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
                       ),
-                      child: const Text('Clock Out & Complete Shift', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      child: const Text('Confirm & Clock Out', style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -174,59 +334,230 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
         );
       },
     );
-
-    if (confirmed == true && mounted) {
-      final success = await ref.read(attendanceProvider.notifier).clockOut(
-            notes: notesController.text.trim(),
-            lat: 6.4531,
-            lng: 3.5829,
-          );
-
-      if (mounted) {
-        if (success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('🔴 Clocked out successfully. Daily summary recorded!'),
-              backgroundColor: AppColors.primary,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        } else {
-          final err = ref.read(attendanceProvider).errorMessage ?? 'Failed to clock out';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(err),
-              backgroundColor: AppColors.error,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      }
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final attendanceState = ref.watch(attendanceProvider);
+    final session = attendanceState.todaySession;
     final properties = ref.watch(propertyProvider).properties;
-    final record = attendanceState.todayRecord;
 
+    // ── CASE 1: ALREADY CLOCKED OUT TODAY ──
+    if (session != null && !session.isClockedIn && session.clockOutAt != null) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.green.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 28),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Workday Completed',
+                        style: GoogleFonts.outfit(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          session.durationFormatted,
+                          style: const TextStyle(
+                            color: Colors.green,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${session.formattedClockIn} - ${session.formattedClockOut} • ${session.workModeLabel}',
+                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                  if (session.notes != null && session.notes!.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '“${session.notes!}”',
+                      style: TextStyle(
+                        color: AppColors.textTertiary,
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // ── CASE 2: CLOCKED IN (LIVE ON DUTY) ──
+    if (session != null && session.isClockedIn) {
+      final timerText = _elapsed == Duration.zero
+          ? _formatTimer(DateTime.now().difference(session.clockInAt))
+          : _formatTimer(_elapsed);
+
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 15,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Colors.greenAccent,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(color: Colors.greenAccent, blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'ACTIVE ON DUTY',
+                      style: GoogleFonts.outfit(
+                        color: Colors.greenAccent,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    session.workModeLabel,
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      timerText,
+                      style: GoogleFonts.robotoMono(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Clocked in at ${session.formattedClockIn}${session.isLate ? ' (Late arrival)' : ''}',
+                      style: TextStyle(
+                        color: session.isLate ? Colors.amberAccent : Colors.white70,
+                        fontSize: 12,
+                        fontWeight: session.isLate ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _showClockOutModal(session),
+                  icon: const Icon(Icons.logout_rounded, size: 16),
+                  label: const Text('Clock Out', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.redAccent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    // ── CASE 3: NOT CLOCKED IN YET (START SHIFT) ──
     return Container(
       width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: attendanceState.isClockedIn ? const Color(0xFF10B981).withValues(alpha: 0.4) : AppColors.border,
-          width: attendanceState.isClockedIn ? 1.5 : 1,
-        ),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: attendanceState.isClockedIn
-                ? const Color(0xFF10B981).withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.02),
-            blurRadius: 16,
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
@@ -234,277 +565,133 @@ class _StaffClockInCardState extends ConsumerState<StaffClockInCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── HEADER ──
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: attendanceState.isClockedIn
-                          ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                          : AppColors.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
+                  const Icon(Icons.access_time_filled_rounded, color: AppColors.accent, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Staff Attendance & Clock-In',
+                    style: GoogleFonts.outfit(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
-                    child: Icon(
-                      attendanceState.isClockedIn ? Icons.timer_outlined : Icons.fingerprint_rounded,
-                      color: attendanceState.isClockedIn ? const Color(0xFF10B981) : AppColors.primary,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'STAFF DUTY & ATTENDANCE',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.w900, fontSize: 13, color: AppColors.textPrimary, letterSpacing: 0.5),
-                      ),
-                      Text(
-                        DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()),
-                        style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                      ),
-                    ],
                   ),
                 ],
               ),
-              if (attendanceState.isClockedIn)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'ON DUTY',
-                        style: TextStyle(color: Color(0xFF047857), fontWeight: FontWeight.w900, fontSize: 10.5),
-                      ),
-                    ],
-                  ),
-                )
-              else if (record != null && !record.isClockedIn)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Text(
-                    'SHIFT COMPLETED',
-                    style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 10.5),
-                  ),
-                ),
+              Text(
+                DateFormat('EEE, MMM d').format(DateTime.now()),
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+              ),
             ],
           ),
           const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 16),
-
-          // ── BODY STATES ──
-          if (attendanceState.isClockedIn) ...[
-            // ── ACTIVE SHIFT STATE (STOPWATCH) ──
-            Center(
-              child: Column(
-                children: [
-                  Text(
-                    _formatStopwatch(attendanceState.elapsedSeconds),
-                    style: GoogleFonts.spaceMono(
-                      fontSize: 34,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Clocked in at ${record?.formattedClockIn ?? '--:--'} • ${record?.workModeLabel ?? 'Office'}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                  if (record?.isLate == true) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                      ),
-                      child: const Text(
-                        '⏰ Clocked In After 9:00 AM (Marked Late)',
-                        style: TextStyle(color: AppColors.warningDark, fontWeight: FontWeight.bold, fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: attendanceState.isSaving ? null : _showClockOutModal,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFEF4444),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
-                ),
-                icon: attendanceState.isSaving
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Clock Out & Submit Summary', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              ),
-            ),
-          ] else if (record != null && !record.isClockedIn) ...[
-            // ── SHIFT COMPLETED STATE ──
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Today\'s Logged Duration:', style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
-                      Text(
-                        record.durationFormatted,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Shift Timing:', style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
-                      Text(
-                        '${record.formattedClockIn} – ${record.formattedClockOut}',
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: AppColors.textPrimary),
-                      ),
-                    ],
-                  ),
-                  if (record.notes != null && record.notes!.isNotEmpty) ...[
-                    const Divider(height: 18),
-                    const Text('Daily Accomplishments:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
-                    const SizedBox(height: 4),
-                    Text(
-                      record.notes!,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textPrimary, height: 1.4),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ] else ...[
-            // ── PRE-CLOCK IN SELECTOR ──
-            const Text(
-              'Select Today\'s Work Mode:',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 10),
-            Row(
+          const Text(
+            'Select Work Mode:',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: [
-                _buildModeChip('office', '🏢 Office', _selectedWorkMode == 'office'),
+                _buildModeChip('office', '🏢 In-Office'),
                 const SizedBox(width: 8),
-                _buildModeChip('field', '🚗 Field / Inspection', _selectedWorkMode == 'field'),
+                _buildModeChip('field', '🚗 Field / Inspection'),
                 const SizedBox(width: 8),
-                _buildModeChip('remote', '💻 Remote', _selectedWorkMode == 'remote'),
+                _buildModeChip('remote', '💻 Remote'),
               ],
             ),
-            if (_selectedWorkMode == 'field') ...[
-              const SizedBox(height: 14),
-              const Text('Assigned Estate / Property:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<Property>(
-                value: _selectedProperty,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  filled: true,
-                  fillColor: AppColors.surfaceVariant,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.border)),
-                  hintText: 'Select Estate for Site Inspection',
-                ),
-                items: properties.map((p) {
-                  return DropdownMenuItem(
-                    value: p,
-                    child: Text(p.title, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  setState(() => _selectedProperty = val);
-                },
+          ),
+
+          // Property dropdown if Field Inspection is selected
+          if (_selectedMode == 'field') ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
               ),
-            ],
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: attendanceState.isSaving ? null : _handleClockIn,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selectedPropertyId,
+                  isExpanded: true,
+                  hint: const Text('Select property/site being inspected...', style: TextStyle(fontSize: 12)),
+                  items: properties.map((p) {
+                    return DropdownMenuItem<String>(
+                      value: p.id,
+                      child: Text('${p.title} (${p.location})', style: const TextStyle(fontSize: 12)),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedPropertyId = val;
+                      final prop = properties.where((p) => p.id == val).firstOrNull;
+                      _selectedPropertyName = prop?.title;
+                    });
+                  },
                 ),
-                icon: attendanceState.isSaving
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Icon(Icons.fingerprint_rounded, size: 20),
-                label: const Text('Clock In for Duty', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               ),
             ),
           ],
+
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: (_isLocating || attendanceState.isLoading) ? null : _handleClockIn,
+              icon: (_isLocating || attendanceState.isLoading)
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.fingerprint_rounded, size: 20),
+              label: Text(
+                _isLocating
+                    ? 'Verifying GPS Location...'
+                    : (attendanceState.isLoading ? 'Clocking In...' : 'Clock In to Start Shift'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildModeChip(String key, String label, bool isSelected) {
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _selectedWorkMode = key),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary.withValues(alpha: 0.1) : AppColors.surfaceVariant,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? AppColors.primary : AppColors.border,
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? AppColors.primary : AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ),
+  Widget _buildModeChip(String mode, String label) {
+    final isSelected = _selectedMode == mode;
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (selected) {
+        if (selected) {
+          setState(() => _selectedMode = mode);
+        }
+      },
+      selectedColor: AppColors.accent.withValues(alpha: 0.15),
+      labelStyle: TextStyle(
+        color: isSelected ? AppColors.accent : AppColors.textSecondary,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        fontSize: 12,
       ),
+      side: BorderSide(
+        color: isSelected ? AppColors.accent : AppColors.border,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     );
   }
 }

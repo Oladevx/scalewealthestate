@@ -1,221 +1,194 @@
-import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:scalewealthestate/models/models.dart';
+import 'package:scalewealthestate/models/attendance_record.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 
+/// State representation for Staff Attendance operations.
 class AttendanceState {
-  final AttendanceRecord? todayRecord;
+  final AttendanceRecord? todaySession;
+  final List<AttendanceRecord> myHistory;
+  final List<AttendanceRecord> companyRecords;
   final bool isLoading;
-  final bool isSaving;
   final String? errorMessage;
-  final int elapsedSeconds;
 
   const AttendanceState({
-    this.todayRecord,
+    this.todaySession,
+    this.myHistory = const [],
+    this.companyRecords = const [],
     this.isLoading = false,
-    this.isSaving = false,
     this.errorMessage,
-    this.elapsedSeconds = 0,
   });
 
-  bool get isClockedIn => todayRecord?.isClockedIn ?? false;
+  bool get isClockedIn => todaySession != null && todaySession!.isClockedIn;
 
   AttendanceState copyWith({
-    AttendanceRecord? todayRecord,
+    AttendanceRecord? todaySession,
+    bool clearTodaySession = false,
+    List<AttendanceRecord>? myHistory,
+    List<AttendanceRecord>? companyRecords,
     bool? isLoading,
-    bool? isSaving,
     String? errorMessage,
-    int? elapsedSeconds,
-    bool clearTodayRecord = false,
   }) {
     return AttendanceState(
-      todayRecord: clearTodayRecord ? null : (todayRecord ?? this.todayRecord),
+      todaySession: clearTodaySession ? null : (todaySession ?? this.todaySession),
+      myHistory: myHistory ?? this.myHistory,
+      companyRecords: companyRecords ?? this.companyRecords,
       isLoading: isLoading ?? this.isLoading,
-      isSaving: isSaving ?? this.isSaving,
       errorMessage: errorMessage,
-      elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
     );
   }
 }
 
+/// Manages staff clock-in / clock-out transitions and company attendance queries.
 class AttendanceNotifier extends Notifier<AttendanceState> {
-  Timer? _tickerTimer;
-  String? _loadedUserId;
-  AttendanceState? _lastState;
+  late SupabaseService _supabaseService;
 
   @override
   AttendanceState build() {
-    final authState = ref.watch(authProvider);
-    final profile = authState.profile;
-
-    ref.onDispose(() {
-      _tickerTimer?.cancel();
-    });
-
+    _supabaseService = ref.watch(supabaseServiceProvider);
+    final profile = ref.watch(authProvider).profile;
     if (profile != null) {
-      if (_loadedUserId != profile.id) {
-        _loadedUserId = profile.id;
-        _lastState = null;
-        Future.microtask(() => loadToday());
-        return const AttendanceState(isLoading: true);
-      }
-      return _lastState ?? const AttendanceState(isLoading: true);
-    } else {
-      _loadedUserId = null;
-      _lastState = null;
-      _tickerTimer?.cancel();
-      return const AttendanceState();
+      Future.microtask(() => loadTodayAttendance());
     }
+    return const AttendanceState();
   }
 
-  @override
-  set state(AttendanceState value) {
-    _lastState = value;
-    try {
-      super.state = value;
-    } catch (_) {
-      // Provider invalidated/rebuilt mid-flight; mirror keeps latest value.
-    }
-  }
-
-  void _startTicker(DateTime clockInAt) {
-    _tickerTimer?.cancel();
-    final elapsed = DateTime.now().difference(clockInAt).inSeconds;
-    state = state.copyWith(elapsedSeconds: elapsed > 0 ? elapsed : 0);
-
-    _tickerTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      final currentElapsed = DateTime.now().difference(clockInAt).inSeconds;
-      state = state.copyWith(elapsedSeconds: currentElapsed > 0 ? currentElapsed : 0);
-    });
-  }
-
-  void _stopTicker() {
-    _tickerTimer?.cancel();
-  }
-
-  Future<void> loadToday() async {
+  /// Loads today's attendance record for the logged-in staff member.
+  Future<void> loadTodayAttendance() async {
     final profile = ref.read(authProvider).profile;
     if (profile == null) return;
 
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final supabaseService = ref.read(supabaseServiceProvider);
-      final record = await supabaseService.getTodayAttendance(profile.id);
-
-      if (record != null && record.isClockedIn) {
-        _startTicker(record.clockInAt);
-      } else {
-        _stopTicker();
-      }
-
-      state = state.copyWith(
-        todayRecord: record,
-        isLoading: false,
-        clearTodayRecord: record == null,
-      );
+      final record = await _supabaseService.getTodayAttendance(profile.id);
+      state = state.copyWith(todaySession: record, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
     }
   }
 
+  /// Clocks in the current staff member.
   Future<bool> clockIn({
     required String workMode,
+    double? locationLat,
+    double? locationLng,
+    String? locationName,
     String? propertyId,
     String? propertyName,
-    double? lat,
-    double? lng,
-    String? locationName,
   }) async {
     final profile = ref.read(authProvider).profile;
-    if (profile == null || profile.companyId == null) return false;
+    if (profile == null || profile.companyId == null) {
+      state = state.copyWith(errorMessage: 'User profile or company ID not loaded.');
+      return false;
+    }
 
-    state = state.copyWith(isSaving: true);
+    state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final supabaseService = ref.read(supabaseServiceProvider);
-      final record = await supabaseService.clockInStaff(
-        userId: profile.id,
+      final session = await _supabaseService.clockInStaff(
         companyId: profile.companyId!,
+        userId: profile.id,
         workMode: workMode,
+        locationLat: locationLat,
+        locationLng: locationLng,
+        locationName: locationName,
         propertyId: propertyId,
         propertyName: propertyName,
-        lat: lat,
-        lng: lng,
-        locationName: locationName,
       );
 
-      _startTicker(record.clockInAt);
       state = state.copyWith(
-        todayRecord: record,
-        isSaving: false,
+        todaySession: session,
+        isLoading: false,
+        errorMessage: null,
       );
       return true;
     } catch (e) {
-      state = state.copyWith(isSaving: false, errorMessage: e.toString());
+      debugPrint('clockIn error: $e');
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
       return false;
     }
   }
 
+  /// Clocks out the current active session with mandatory daily wrap-up summary.
   Future<bool> clockOut({
     required String notes,
-    double? lat,
-    double? lng,
-    String? locationName,
+    double? clockOutLat,
+    double? clockOutLng,
+    String? clockOutLocationName,
   }) async {
-    final currentRecord = state.todayRecord;
-    if (currentRecord == null) return false;
+    final currentSession = state.todaySession;
+    if (currentSession == null) {
+      state = state.copyWith(errorMessage: 'No active clock-in session found to clock out.');
+      return false;
+    }
 
-    state = state.copyWith(isSaving: true);
+    state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final supabaseService = ref.read(supabaseServiceProvider);
-      final record = await supabaseService.clockOutStaff(
-        attendanceId: currentRecord.id,
+      final updated = await _supabaseService.clockOutStaff(
+        sessionId: currentSession.id,
         notes: notes,
-        lat: lat,
-        lng: lng,
-        locationName: locationName,
+        clockOutLat: clockOutLat,
+        clockOutLng: clockOutLng,
+        clockOutLocationName: clockOutLocationName,
       );
 
-      _stopTicker();
       state = state.copyWith(
-        todayRecord: record,
-        isSaving: false,
+        todaySession: updated,
+        isLoading: false,
+        errorMessage: null,
       );
       return true;
     } catch (e) {
-      state = state.copyWith(isSaving: false, errorMessage: e.toString());
+      debugPrint('clockOut error: $e');
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
       return false;
+    }
+  }
+
+  /// Loads attendance history for a specific staff member.
+  Future<void> loadStaffHistory(String userId) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final list = await _supabaseService.getStaffAttendanceHistory(userId);
+      state = state.copyWith(myHistory: list, isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+    }
+  }
+
+  /// Loads all staff attendance records for a specific date (for Managers & Admins).
+  Future<List<AttendanceRecord>> loadCompanyAttendanceForDate(DateTime date) async {
+    final companyId = ref.read(authProvider).profile?.companyId;
+    if (companyId == null) return [];
+
+    try {
+      final list = await _supabaseService.getCompanyAttendanceForDate(companyId, date);
+      state = state.copyWith(companyRecords: list);
+      return list;
+    } catch (e) {
+      debugPrint('loadCompanyAttendanceForDate error: $e');
+      return [];
     }
   }
 }
 
+/// Global provider for staff attendance management.
 final attendanceProvider = NotifierProvider<AttendanceNotifier, AttendanceState>(() {
   return AttendanceNotifier();
 });
 
-/// Family provider fetching agency-wide attendance records for a chosen calendar date.
-final companyAttendanceForDateProvider = FutureProvider.family<List<AttendanceRecord>, DateTime>((ref, date) async {
+/// FutureProvider to fetch company-wide attendance for any specific date.
+final companyAttendanceForDateProvider = FutureProvider.autoDispose.family<List<AttendanceRecord>, DateTime>((ref, date) async {
   final authState = ref.watch(authProvider);
   final companyId = authState.profile?.companyId;
   if (companyId == null) return [];
 
-  final supabaseService = ref.watch(supabaseServiceProvider);
-  return supabaseService.getCompanyAttendanceForDate(companyId, date);
+  final service = ref.watch(supabaseServiceProvider);
+  return await service.getCompanyAttendanceForDate(companyId, date);
 });
 
-/// Family provider fetching a staff member's past timesheets/attendance records.
-final staffAttendanceHistoryProvider = FutureProvider.family<List<AttendanceRecord>, String>((ref, staffId) async {
-  final supabaseService = ref.watch(supabaseServiceProvider);
-  return supabaseService.getStaffAttendanceHistory(staffId);
+/// FutureProvider to fetch individual staff member's attendance history.
+final staffAttendanceHistoryProvider = FutureProvider.autoDispose.family<List<AttendanceRecord>, String>((ref, userId) async {
+  final service = ref.watch(supabaseServiceProvider);
+  return await service.getStaffAttendanceHistory(userId);
 });
-
-/// Provider fetching all company staff members (marketers, managers, admins).
-final companyStaffListProvider = FutureProvider<List<Profile>>((ref) async {
-  final authState = ref.watch(authProvider);
-  final companyId = authState.profile?.companyId;
-  if (companyId == null) return [];
-
-  final supabaseService = ref.watch(supabaseServiceProvider);
-  return supabaseService.getCompanyStaff(companyId);
-});
-

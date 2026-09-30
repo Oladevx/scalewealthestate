@@ -11,6 +11,14 @@ import 'package:scalewealthestate/providers/attendance_provider.dart';
 import 'package:scalewealthestate/providers/auth_provider.dart';
 import 'package:scalewealthestate/services/supabase_service.dart';
 
+final companyStaffListProvider = FutureProvider.autoDispose<List<Profile>>((ref) async {
+  final authState = ref.watch(authProvider);
+  final companyId = authState.profile?.companyId;
+  if (companyId == null) return [];
+  final service = ref.watch(supabaseServiceProvider);
+  return service.getCompanyStaff(companyId);
+});
+
 class StaffInviteScreen extends ConsumerStatefulWidget {
   const StaffInviteScreen({super.key});
 

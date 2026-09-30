@@ -85,6 +85,17 @@ import 'package:scalewealthestate/screens/shared/system_status_screen.dart';
 import 'package:scalewealthestate/screens/shared/changelog_screen.dart';
 import 'package:scalewealthestate/screens/buyer/house_hunter_request_screen.dart';
 import 'package:scalewealthestate/screens/partner/agent_demand_feed_screen.dart';
+import 'package:scalewealthestate/screens/admin/staff_management_screen.dart';
+import 'package:scalewealthestate/screens/admin/staff_detail_screen.dart';
+import 'package:scalewealthestate/screens/admin/installment_plans_screen.dart';
+import 'package:scalewealthestate/screens/admin/admin_guide_screen.dart';
+import 'package:scalewealthestate/screens/admin/admin_sms_portal_screen.dart';
+import 'package:scalewealthestate/screens/admin/admin_email_portal_screen.dart';
+import 'package:scalewealthestate/screens/admin/admin_training_manager_screen.dart';
+import 'package:scalewealthestate/screens/shared/training_dashboard_screen.dart';
+import 'package:scalewealthestate/screens/shared/training_material_detail_screen.dart';
+import 'package:scalewealthestate/screens/shared/exam_take_screen.dart';
+import 'package:scalewealthestate/screens/shared/simulator_play_screen.dart';
 
 
 
@@ -381,7 +392,41 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/academy',
         name: 'academy',
-        builder: (context, state) => const AcademyScreen(),
+        builder: (context, state) => const TrainingDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/training',
+        name: 'trainingDashboard',
+        builder: (context, state) => const TrainingDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/training/manage',
+        name: 'trainingManage',
+        builder: (context, state) => const AdminTrainingManagerScreen(),
+      ),
+      GoRoute(
+        path: '/training/material/:id',
+        name: 'trainingMaterialDetail',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return TrainingMaterialDetailScreen(materialId: id);
+        },
+      ),
+      GoRoute(
+        path: '/training/simulator/:id',
+        name: 'trainingSimulatorPlay',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return SimulatorPlayScreen(simulatorId: id);
+        },
+      ),
+      GoRoute(
+        path: '/training/exam/:id',
+        name: 'trainingExamTake',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return ExamTakeScreen(examId: id);
+        },
       ),
       GoRoute(
         path: '/partner/awaiting-approval',
@@ -517,6 +562,39 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/invite-staff',
         name: 'adminInviteStaff',
         builder: (context, state) => const StaffInviteScreen(),
+      ),
+      GoRoute(
+        path: '/admin/staff',
+        name: 'adminStaff',
+        builder: (context, state) => const StaffManagementScreen(),
+      ),
+      GoRoute(
+        path: '/admin/staff/:id',
+        name: 'staffDetail',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return StaffDetailScreen(staffId: id);
+        },
+      ),
+      GoRoute(
+        path: '/admin/installments',
+        name: 'adminInstallments',
+        builder: (context, state) => const InstallmentPlansScreen(),
+      ),
+      GoRoute(
+        path: '/admin/guide',
+        name: 'adminGuide',
+        builder: (context, state) => const AdminGuideScreen(),
+      ),
+      GoRoute(
+        path: '/admin/sms-portal',
+        name: 'adminSmsPortal',
+        builder: (context, state) => const AdminSmsPortalScreen(),
+      ),
+      GoRoute(
+        path: '/admin/email-portal',
+        name: 'adminEmailPortal',
+        builder: (context, state) => const AdminEmailPortalScreen(),
       ),
       GoRoute(
         path: '/admin/reports',

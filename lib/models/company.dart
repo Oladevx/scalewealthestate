@@ -28,6 +28,25 @@ class Company {
   final String? metaAppSecret;
   final String? metaPageAccessToken;
   final String? metaWebhookVerifyToken;
+  final double? officeLat;
+  final double? officeLng;
+  final double? officeRadiusMeters;
+  final String? geminiApiKey;
+  final String? emailProvider;
+  final String? smtpHost;
+  final int? smtpPort;
+  final String? smtpUsername;
+  final String? smtpPassword;
+  final String? smtpSenderName;
+  final String? smtpSenderEmail;
+  final String? brevoApiKey;
+  final String? brevoSenderName;
+  final String? brevoSenderEmail;
+  final String? smartSmsApiKey;
+  final String? smartSmsSenderId;
+
+  String? get termiiApiKey => smartSmsApiKey;
+  String? get termiiSenderId => smartSmsSenderId;
 
   const Company({
     required this.id,
@@ -56,6 +75,22 @@ class Company {
     this.metaAppSecret,
     this.metaPageAccessToken,
     this.metaWebhookVerifyToken,
+    this.officeLat,
+    this.officeLng,
+    this.officeRadiusMeters = 300.0,
+    this.geminiApiKey,
+    this.emailProvider = 'simulation',
+    this.smtpHost,
+    this.smtpPort = 587,
+    this.smtpUsername,
+    this.smtpPassword,
+    this.smtpSenderName,
+    this.smtpSenderEmail,
+    this.brevoApiKey,
+    this.brevoSenderName,
+    this.brevoSenderEmail,
+    this.smartSmsApiKey,
+    this.smartSmsSenderId = 'ScaleWealth',
   });
 
   factory Company.fromJson(Map<String, dynamic> json) {
@@ -90,6 +125,22 @@ class Company {
       metaAppSecret: json['meta_app_secret'] as String?,
       metaPageAccessToken: json['meta_page_access_token'] as String?,
       metaWebhookVerifyToken: json['meta_webhook_verify_token'] as String?,
+      officeLat: (json['office_lat'] as num?)?.toDouble(),
+      officeLng: (json['office_lng'] as num?)?.toDouble(),
+      officeRadiusMeters: (json['office_radius_meters'] as num?)?.toDouble() ?? 300.0,
+      geminiApiKey: json['gemini_api_key'] as String?,
+      emailProvider: json['email_provider'] as String? ?? 'simulation',
+      smtpHost: json['smtp_host'] as String?,
+      smtpPort: json['smtp_port'] as int? ?? 587,
+      smtpUsername: json['smtp_username'] as String?,
+      smtpPassword: json['smtp_password'] as String?,
+      smtpSenderName: json['smtp_sender_name'] as String?,
+      smtpSenderEmail: json['smtp_sender_email'] as String?,
+      brevoApiKey: json['brevo_api_key'] as String?,
+      brevoSenderName: json['brevo_sender_name'] as String?,
+      brevoSenderEmail: json['brevo_sender_email'] as String?,
+      smartSmsApiKey: json['smart_sms_api_key'] as String?,
+      smartSmsSenderId: json['smart_sms_sender_id'] as String? ?? 'ScaleWealth',
     );
   }
 
@@ -121,6 +172,22 @@ class Company {
       'meta_app_secret': metaAppSecret,
       'meta_page_access_token': metaPageAccessToken,
       'meta_webhook_verify_token': metaWebhookVerifyToken,
+      'office_lat': officeLat,
+      'office_lng': officeLng,
+      'office_radius_meters': officeRadiusMeters,
+      'gemini_api_key': geminiApiKey,
+      'email_provider': emailProvider,
+      'smtp_host': smtpHost,
+      'smtp_port': smtpPort,
+      'smtp_username': smtpUsername,
+      'smtp_password': smtpPassword,
+      'smtp_sender_name': smtpSenderName,
+      'smtp_sender_email': smtpSenderEmail,
+      'brevo_api_key': brevoApiKey,
+      'brevo_sender_name': brevoSenderName,
+      'brevo_sender_email': brevoSenderEmail,
+      'smart_sms_api_key': smartSmsApiKey,
+      'smart_sms_sender_id': smartSmsSenderId,
     };
   }
 
@@ -151,6 +218,22 @@ class Company {
     String? metaAppSecret,
     String? metaPageAccessToken,
     String? metaWebhookVerifyToken,
+    double? officeLat,
+    double? officeLng,
+    double? officeRadiusMeters,
+    String? geminiApiKey,
+    String? emailProvider,
+    String? smtpHost,
+    int? smtpPort,
+    String? smtpUsername,
+    String? smtpPassword,
+    String? smtpSenderName,
+    String? smtpSenderEmail,
+    String? brevoApiKey,
+    String? brevoSenderName,
+    String? brevoSenderEmail,
+    String? smartSmsApiKey,
+    String? smartSmsSenderId,
   }) {
     return Company(
       id: id ?? this.id,
@@ -183,6 +266,22 @@ class Company {
       metaAppSecret: metaAppSecret ?? this.metaAppSecret,
       metaPageAccessToken: metaPageAccessToken ?? this.metaPageAccessToken,
       metaWebhookVerifyToken: metaWebhookVerifyToken ?? this.metaWebhookVerifyToken,
+      officeLat: officeLat ?? this.officeLat,
+      officeLng: officeLng ?? this.officeLng,
+      officeRadiusMeters: officeRadiusMeters ?? this.officeRadiusMeters,
+      geminiApiKey: geminiApiKey ?? this.geminiApiKey,
+      emailProvider: emailProvider ?? this.emailProvider,
+      smtpHost: smtpHost ?? this.smtpHost,
+      smtpPort: smtpPort ?? this.smtpPort,
+      smtpUsername: smtpUsername ?? this.smtpUsername,
+      smtpPassword: smtpPassword ?? this.smtpPassword,
+      smtpSenderName: smtpSenderName ?? this.smtpSenderName,
+      smtpSenderEmail: smtpSenderEmail ?? this.smtpSenderEmail,
+      brevoApiKey: brevoApiKey ?? this.brevoApiKey,
+      brevoSenderName: brevoSenderName ?? this.brevoSenderName,
+      brevoSenderEmail: brevoSenderEmail ?? this.brevoSenderEmail,
+      smartSmsApiKey: smartSmsApiKey ?? this.smartSmsApiKey,
+      smartSmsSenderId: smartSmsSenderId ?? this.smartSmsSenderId,
     );
   }
 }

@@ -56,6 +56,7 @@ class AttendanceRecord {
   });
 
   bool get isClockedIn => status == 'clocked_in' && clockOutAt == null;
+  bool get isFieldWork => workMode == 'field';
 
   Duration get duration {
     if (clockOutAt != null) {

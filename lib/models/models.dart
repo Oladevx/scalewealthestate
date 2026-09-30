@@ -16,4 +16,7 @@ export 'task.dart';
 export 'lead_activity.dart';
 export 'attendance_record.dart';
 export 'house_request.dart';
-
+export 'training.dart';
+export 'sms_campaign.dart';
+export 'email_campaign.dart';
+export 'payment_plan.dart';
