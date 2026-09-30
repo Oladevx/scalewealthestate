@@ -419,6 +419,92 @@ class _CompanyProfileScreenState extends ConsumerState<CompanyProfileScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+
+                    // ── Public Agency Showroom Link Card (Model B) ──
+                    Card(
+                      color: const Color(0xFF0F172A),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.storefront_rounded, color: Color(0xFF38BDF8), size: 20),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Your Public Agency Showroom (Model B)',
+                                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                                      ),
+                                      Text(
+                                        'Zero competitors • 100% your branded listings',
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.black38,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: SelectableText(
+                                      'https://scalewealthestate.web.app/#/agency/${state.company?.slug ?? state.company?.id ?? ''}',
+                                      style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12, fontFamily: 'monospace'),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 18),
+                                    tooltip: 'Copy Showroom Link',
+                                    onPressed: () {
+                                      final url = 'https://scalewealthestate.web.app/#/agency/${state.company?.slug ?? state.company?.id ?? ''}';
+                                      Clipboard.setData(ClipboardData(text: url));
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('📋 Showroom link copied! Paste it in your Instagram bio or ads.'),
+                                          backgroundColor: Color(0xFF047857),
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Paste this link in your Instagram bio, Facebook ads, and WhatsApp status to send clients directly to your agency showroom.',
+                              style: TextStyle(color: Colors.white60, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     if (state.company?.subscriptionTier == 'free') ...[
                       const SizedBox(height: 12),
                       Container(

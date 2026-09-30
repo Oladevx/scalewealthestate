@@ -17,6 +17,7 @@ class Property {
   final CommissionType commissionType;
   final double commissionValue;
   final String? targetAudience;
+  final bool isPublicMarketplace;
 
   // Phase 4 additions
   final PropertyType propertyType;
@@ -49,6 +50,7 @@ class Property {
     required this.commissionType,
     required this.commissionValue,
     this.targetAudience,
+    this.isPublicMarketplace = true,
     this.propertyType = PropertyType.house,
     this.bedrooms,
     this.bathrooms,
@@ -80,6 +82,7 @@ class Property {
       commissionType: CommissionType.fromString(json['commission_type'] as String? ?? 'percentage'),
       commissionValue: (json['commission_value'] as num? ?? 5.0).toDouble(),
       targetAudience: json['target_audience'] as String?,
+      isPublicMarketplace: (json['is_public_marketplace'] as bool?) ?? true,
       propertyType: PropertyType.fromString(json['property_type'] as String?),
       bedrooms: (json['bedrooms'] as num?)?.toInt(),
       bathrooms: (json['bathrooms'] as num?)?.toInt(),
@@ -116,6 +119,7 @@ class Property {
       'commission_type': commissionType.value,
       'commission_value': commissionValue,
       'target_audience': targetAudience,
+      'is_public_marketplace': isPublicMarketplace,
       'property_type': propertyType.value,
       'bedrooms': bedrooms,
       'bathrooms': bathrooms,

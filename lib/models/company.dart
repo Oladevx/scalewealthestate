@@ -23,6 +23,9 @@ class Company {
   final bool whatsappEnabled;
   final String whatsappTemplateName;
   final String? customDomain;
+  final String? slug;
+  final String? bio;
+  final String? bannerUrl;
   final bool metaLeadEnabled;
   final String? metaPageId;
   final String? metaAppSecret;
@@ -70,6 +73,9 @@ class Company {
     this.whatsappEnabled = false,
     this.whatsappTemplateName = 'property_inquiry_auto',
     this.customDomain,
+    this.slug,
+    this.bio,
+    this.bannerUrl,
     this.metaLeadEnabled = false,
     this.metaPageId,
     this.metaAppSecret,
@@ -120,6 +126,9 @@ class Company {
       whatsappEnabled: (json['whatsapp_enabled'] as bool?) ?? false,
       whatsappTemplateName: (json['whatsapp_template_name'] as String?) ?? 'property_inquiry_auto',
       customDomain: json['custom_domain'] as String?,
+      slug: json['slug'] as String?,
+      bio: json['bio'] as String?,
+      bannerUrl: json['banner_url'] as String?,
       metaLeadEnabled: (json['meta_lead_enabled'] as bool?) ?? false,
       metaPageId: json['meta_page_id'] as String?,
       metaAppSecret: json['meta_app_secret'] as String?,
@@ -167,6 +176,9 @@ class Company {
       'whatsapp_enabled': whatsappEnabled,
       'whatsapp_template_name': whatsappTemplateName,
       'custom_domain': customDomain,
+      'slug': slug,
+      'bio': bio,
+      'banner_url': bannerUrl,
       'meta_lead_enabled': metaLeadEnabled,
       'meta_page_id': metaPageId,
       'meta_app_secret': metaAppSecret,

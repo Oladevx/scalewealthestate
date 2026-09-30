@@ -31,6 +31,7 @@ class AppSidebar extends ConsumerWidget {
         NavItem(label: 'Dashboard', icon: Icons.dashboard_outlined, route: '/admin/dashboard'),
         NavItem(label: 'Properties & Plots', icon: Icons.home_work_outlined, route: '/admin/properties'),
         NavItem(label: 'Agency Branding', icon: Icons.business_outlined, route: '/admin/company-profile'),
+        NavItem(label: 'Public Marketplace', icon: Icons.storefront_outlined, route: '/marketplace'),
         NavItem(label: 'Operations Guide', icon: Icons.menu_book_outlined, route: '/admin/guide'),
       ],
     ),

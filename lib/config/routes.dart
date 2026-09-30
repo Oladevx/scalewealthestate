@@ -96,6 +96,8 @@ import 'package:scalewealthestate/screens/shared/training_dashboard_screen.dart'
 import 'package:scalewealthestate/screens/shared/training_material_detail_screen.dart';
 import 'package:scalewealthestate/screens/shared/exam_take_screen.dart';
 import 'package:scalewealthestate/screens/shared/simulator_play_screen.dart';
+import 'package:scalewealthestate/screens/public/public_marketplace_screen.dart';
+import 'package:scalewealthestate/screens/public/agency_showroom_screen.dart';
 
 
 
@@ -181,9 +183,13 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // ── Redirect to login if not authenticated ──
       if (!authState.isAuthenticated) {
-        final isPropertyDetail = state.matchedLocation.startsWith('/properties/');
-        final isLandingPage = state.matchedLocation.startsWith('/lp/');
-        return (loggingIn || isPropertyDetail || isLandingPage) ? null : '/login';
+        final loc = state.matchedLocation;
+        final isPropertyDetail = loc.startsWith('/properties/');
+        final isLandingPage = loc.startsWith('/lp/');
+        final isMarketplace = loc == '/marketplace' || loc == '/';
+        final isAgencyShowroom = loc.startsWith('/agency/');
+        final isScaleMatch = loc.startsWith('/scalematch/');
+        return (loggingIn || isPropertyDetail || isLandingPage || isMarketplace || isAgencyShowroom || isScaleMatch) ? null : '/login';
       }
 
       final profile = authState.profile;
@@ -323,6 +329,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/scalematch/demand-feed',
         name: 'scaleMatchDemandFeed',
         builder: (context, state) => const AgentDemandFeedScreen(),
+      ),
+      GoRoute(
+        path: '/marketplace',
+        name: 'publicMarketplace',
+        builder: (context, state) => const PublicMarketplaceScreen(),
+      ),
+      GoRoute(
+        path: '/agency/:slug',
+        name: 'agencyShowroom',
+        builder: (context, state) {
+          final slug = state.pathParameters['slug']!;
+          return AgencyShowroomScreen(slugOrId: slug);
+        },
       ),
 
       // ── Auth routes (no shell) ──────────────────────────────────────────
