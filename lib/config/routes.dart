@@ -71,7 +71,6 @@ import 'package:scalewealthestate/screens/admin/document_list_screen.dart';
 import 'package:scalewealthestate/screens/shared/landing_page_screen.dart';
 import 'package:scalewealthestate/screens/admin/subscription_screen.dart';
 import 'package:scalewealthestate/screens/shared/bulk_messaging_screen.dart';
-import 'package:scalewealthestate/screens/shared/academy_screen.dart';
 import 'package:scalewealthestate/screens/shared/not_found_screen.dart';
 import 'package:scalewealthestate/screens/shared/terms_screen.dart';
 import 'package:scalewealthestate/screens/shared/privacy_screen.dart';
@@ -144,11 +143,9 @@ final onboardingCompletedProvider = Provider<bool>((ref) => false);
 
 /// Provides the application's [GoRouter] instance via Riverpod.
 final routerProvider = Provider<GoRouter>((ref) {
-  final onboardingCompleted = ref.watch(onboardingCompletedProvider);
-
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: onboardingCompleted ? '/login' : '/onboarding',
+    initialLocation: '/',
     refreshListenable: RouterRefreshListenable(ref),
     redirect: (context, state) {
       final authState = ref.read(authProvider);
@@ -178,18 +175,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (authState.isAuthenticated && authState.profile != null) {
           return _getDefaultRouteForRole(authState.profile!.role);
         }
-        return '/login';
+        return '/';
       }
 
-      // ── Redirect to login if not authenticated ──
+      // ── Redirect to login if not authenticated and trying to access private dashboard ──
       if (!authState.isAuthenticated) {
         final loc = state.matchedLocation;
+        final isRoot = loc == '/';
         final isPropertyDetail = loc.startsWith('/properties/');
         final isLandingPage = loc.startsWith('/lp/');
-        final isMarketplace = loc == '/marketplace' || loc == '/';
+        final isMarketplace = loc == '/marketplace';
         final isAgencyShowroom = loc.startsWith('/agency/');
         final isScaleMatch = loc.startsWith('/scalematch/');
-        return (loggingIn || isPropertyDetail || isLandingPage || isMarketplace || isAgencyShowroom || isScaleMatch) ? null : '/login';
+        return (isRoot || loggingIn || isPropertyDetail || isLandingPage || isMarketplace || isAgencyShowroom || isScaleMatch) ? null : '/login';
       }
 
       final profile = authState.profile;
@@ -329,6 +327,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/scalematch/demand-feed',
         name: 'scaleMatchDemandFeed',
         builder: (context, state) => const AgentDemandFeedScreen(),
+      ),
+      GoRoute(
+        path: '/',
+        name: 'rootMarketplace',
+        builder: (context, state) => const PublicMarketplaceScreen(),
       ),
       GoRoute(
         path: '/marketplace',

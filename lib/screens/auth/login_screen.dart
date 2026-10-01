@@ -223,6 +223,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 18),
+
+                  // ── Back to Marketplace / Properties ──
+                  TextButton.icon(
+                    onPressed: () => context.go('/'),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 16, color: AppColors.textSecondary),
+                    label: const Text(
+                      'Browse Properties & Marketplace',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ],
               ),
             ),

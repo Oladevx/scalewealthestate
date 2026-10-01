@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:scalewealthestate/core/constants/app_colors.dart';
 import 'package:scalewealthestate/core/enums/enums.dart';
 import 'package:scalewealthestate/models/models.dart';
+import 'package:scalewealthestate/providers/auth_provider.dart';
 
 final publicMarketplacePropertiesProvider = FutureProvider.autoDispose<List<Property>>((ref) async {
   try {
@@ -124,8 +125,37 @@ class _PublicMarketplaceScreenState extends ConsumerState<PublicMarketplaceScree
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            onPressed: () => context.go('/login'),
-            child: const Text('Agent Portal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            onPressed: () {
+              final authState = ref.read(authProvider);
+              if (authState.isAuthenticated && authState.profile != null) {
+                switch (authState.profile!.role) {
+                  case UserRole.admin:
+                    context.go('/admin/dashboard');
+                    break;
+                  case UserRole.manager:
+                    context.go('/manager/dashboard');
+                    break;
+                  case UserRole.marketer:
+                    context.go('/marketer/dashboard');
+                    break;
+                  case UserRole.partner:
+                    context.go('/partner/dashboard');
+                    break;
+                  case UserRole.platformAdmin:
+                    context.go('/platform/dashboard');
+                    break;
+                  case UserRole.buyer:
+                    context.go('/buyer/browse');
+                    break;
+                }
+              } else {
+                context.go('/login');
+              }
+            },
+            child: Text(
+              ref.watch(authProvider).isAuthenticated ? 'My Dashboard' : 'Agent Portal Login',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ),
           const SizedBox(width: 16),
         ],
