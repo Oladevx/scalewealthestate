@@ -30,7 +30,7 @@ final publicMarketplacePropertiesProvider = FutureProvider.autoDispose<List<Prop
 final publicCompaniesMapProvider = FutureProvider.autoDispose<Map<String, Company>>((ref) async {
   try {
     final response = await Supabase.instance.client
-        .from('companies')
+        .from('companies_public_view')
         .select();
 
     final map = <String, Company>{};

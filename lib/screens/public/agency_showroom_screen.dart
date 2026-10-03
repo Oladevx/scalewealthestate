@@ -13,7 +13,7 @@ final agencyShowroomCompanyProvider = FutureProvider.family.autoDispose<Company?
   try {
     // 1. Try match by slug
     final responseBySlug = await Supabase.instance.client
-        .from('companies')
+        .from('companies_public_view')
         .select()
         .eq('slug', slugOrId)
         .maybeSingle();
@@ -24,7 +24,7 @@ final agencyShowroomCompanyProvider = FutureProvider.family.autoDispose<Company?
 
     // 2. Fallback match by id (UUID)
     final responseById = await Supabase.instance.client
-        .from('companies')
+        .from('companies_public_view')
         .select()
         .eq('id', slugOrId)
         .maybeSingle();

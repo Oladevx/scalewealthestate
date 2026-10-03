@@ -162,10 +162,59 @@ class SupabaseService {
     return data != null ? Profile.fromJson(data) : null;
   }
 
-  /// Fetches a single company by ID.
+  /// Fetches private company secrets for [companyId].
+  ///
+  /// Protected by Row Level Security: will return null if caller is not
+  /// the company administrator or platform administrator.
+  Future<Map<String, dynamic>?> getCompanySecrets(String companyId) async {
+    try {
+      final response = await _client
+          .from('company_secrets')
+          .select()
+          .eq('company_id', companyId)
+          .maybeSingle();
+      return response != null ? Map<String, dynamic>.from(response) : null;
+    } catch (e) {
+      debugPrint('SupabaseService.getCompanySecrets: $e');
+      return null;
+    }
+  }
+
+  /// Inserts or updates private credentials in `company_secrets`.
+  Future<Map<String, dynamic>?> upsertCompanySecrets(
+    String companyId,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final cleanPayload = Map<String, dynamic>.from(payload)
+        ..removeWhere((_, v) => v == null);
+      final data = {
+        ...cleanPayload,
+        'company_id': companyId,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      final response = await _client
+          .from('company_secrets')
+          .upsert(data, onConflict: 'company_id')
+          .select()
+          .maybeSingle();
+      return response != null ? Map<String, dynamic>.from(response) : null;
+    } catch (e) {
+      debugPrint('SupabaseService.upsertCompanySecrets: $e');
+      return null;
+    }
+  }
+
+  /// Fetches a single company by ID, merging private secrets if authorized.
   Future<Company?> getCompany(String id) async {
     final data = await getById('companies', id);
-    return data != null ? Company.fromJson(data) : null;
+    if (data == null) return null;
+    final merged = Map<String, dynamic>.from(data);
+    final secrets = await getCompanySecrets(id);
+    if (secrets != null) {
+      merged.addAll(secrets);
+    }
+    return Company.fromJson(merged);
   }
 
   /// Fetches all registered companies sorted by name.
@@ -731,10 +780,10 @@ class SupabaseService {
     return response;
   }
 
-  /// Fetches a company by its custom domain.
+  /// Fetches a company by its custom domain using public view.
   Future<Company?> getCompanyByDomain(String domain) async {
     final response = await _client
-        .from('companies')
+        .from('companies_public_view')
         .select()
         .eq('custom_domain', domain)
         .maybeSingle();

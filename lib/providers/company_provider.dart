@@ -95,10 +95,10 @@ class CompanyNotifier extends Notifier<CompanyState> {
   Future<void> loadCompany(String companyId) async {
     state = state.copyWith(isLoading: true);
     try {
-      final data = await _supabaseService.getById('companies', companyId);
-      if (data != null) {
+      final comp = await _supabaseService.getCompany(companyId);
+      if (comp != null) {
         _loadedCompanyId = companyId;
-        state = CompanyState(company: Company.fromJson(data), isLoading: false);
+        state = CompanyState(company: comp, isLoading: false);
       } else {
         state = const CompanyState(errorMessage: 'Company details not found.', isLoading: false);
       }
@@ -154,15 +154,24 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'address': address,
         'logo_url': logoUrl,
         'fb_pixel_id': fbPixelId,
-        'fb_capi_token': fbCapiToken,
         'lp_module_enabled': lpModuleEnabled,
-        'whatsapp_phone_number_id': whatsappPhoneNumberId,
-        'whatsapp_waba_id': whatsappWabaId,
-        'whatsapp_access_token': whatsappAccessToken,
         'whatsapp_enabled': whatsappEnabled,
         'whatsapp_template_name': whatsappTemplateName,
         'custom_domain': customDomain,
         'slug': slug,
+        'office_lat': officeLat,
+        'office_lng': officeLng,
+        'office_radius_meters': officeRadiusMeters ?? 300.0,
+      };
+
+      final insertedComp = await _supabaseService.insert('companies', newCompanyData);
+      final newCompId = insertedComp['id'] as String;
+
+      final secretsData = {
+        'fb_capi_token': fbCapiToken,
+        'whatsapp_phone_number_id': whatsappPhoneNumberId,
+        'whatsapp_waba_id': whatsappWabaId,
+        'whatsapp_access_token': whatsappAccessToken,
         'smart_sms_api_key': smartSmsApiKey,
         'smart_sms_sender_id': smartSmsSenderId ?? 'ScaleWealth',
         'email_provider': emailProvider ?? 'simulation',
@@ -175,13 +184,14 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'smtp_password': smtpPassword,
         'smtp_sender_name': smtpSenderName,
         'smtp_sender_email': smtpSenderEmail,
-        'office_lat': officeLat,
-        'office_lng': officeLng,
-        'office_radius_meters': officeRadiusMeters ?? 300.0,
       };
+      await _supabaseService.upsertCompanySecrets(newCompId, secretsData);
 
-      final insertedComp = await _supabaseService.insert('companies', newCompanyData);
-      final newComp = Company.fromJson(insertedComp);
+      final merged = {
+        ...insertedComp,
+        ...secretsData,
+      };
+      final newComp = Company.fromJson(merged);
 
       // Link new company to user profile if user has none
       final currentUser = SupabaseConfig.client.auth.currentUser;
@@ -278,22 +288,29 @@ class CompanyNotifier extends Notifier<CompanyState> {
 
     state = state.copyWith(isLoading: true);
     try {
-      final updatedData = await _supabaseService.update('companies', companyId, {
+      final safeCompanyPayload = {
         'name': name,
         'email': email,
         'phone': phone,
         'address': address,
         'logo_url': logoUrl,
         'fb_pixel_id': fbPixelId,
-        'fb_capi_token': fbCapiToken,
         'lp_module_enabled': lpModuleEnabled,
-        'whatsapp_phone_number_id': whatsappPhoneNumberId,
-        'whatsapp_waba_id': whatsappWabaId,
-        'whatsapp_access_token': whatsappAccessToken,
         'whatsapp_enabled': whatsappEnabled,
         'whatsapp_template_name': whatsappTemplateName,
         'custom_domain': customDomain,
         'meta_lead_enabled': metaLeadEnabled,
+        'office_lat': officeLat,
+        'office_lng': officeLng,
+        'office_radius_meters': officeRadiusMeters ?? 300.0,
+      };
+      final updatedData = await _supabaseService.update('companies', companyId, safeCompanyPayload);
+
+      final secretsPayload = {
+        'fb_capi_token': fbCapiToken,
+        'whatsapp_phone_number_id': whatsappPhoneNumberId,
+        'whatsapp_waba_id': whatsappWabaId,
+        'whatsapp_access_token': whatsappAccessToken,
         'meta_page_id': metaPageId,
         'meta_app_secret': metaAppSecret,
         'meta_page_access_token': metaPageAccessToken,
@@ -310,11 +327,15 @@ class CompanyNotifier extends Notifier<CompanyState> {
         'smtp_password': smtpPassword,
         'smtp_sender_name': smtpSenderName,
         'smtp_sender_email': smtpSenderEmail,
-        'office_lat': officeLat,
-        'office_lng': officeLng,
-        'office_radius_meters': officeRadiusMeters ?? 300.0,
-      });
-      state = CompanyState(company: Company.fromJson(updatedData), isLoading: false);
+      };
+      final updatedSecrets = await _supabaseService.upsertCompanySecrets(companyId, secretsPayload);
+
+      final merged = {
+        ...updatedData,
+        ...secretsPayload,
+        ...?updatedSecrets,
+      };
+      state = CompanyState(company: Company.fromJson(merged), isLoading: false);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
