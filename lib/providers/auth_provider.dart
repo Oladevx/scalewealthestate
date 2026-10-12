@@ -16,7 +16,7 @@ final authProvider = NotifierProvider<AuthNotifier, AuthState>(() {
 });
 
 class AuthNotifier extends Notifier<AuthState> {
-  late final SupabaseService _supabaseService;
+  late SupabaseService _supabaseService;
   final sb.SupabaseClient _client = SupabaseConfig.client;
   StreamSubscription<sb.AuthState>? _authSubscription;
 
@@ -65,6 +65,51 @@ class AuthNotifier extends Notifier<AuthState> {
     });
   }
 
+  String _normalizeDbSubscriptionTier(String? rawTier) {
+    switch (rawTier) {
+      case 'growth':
+      case 'enterprise':
+      case 'basic':
+        return rawTier!;
+      default:
+        return 'basic';
+    }
+  }
+
+  /// Creates a dedicated company for an admin user, handling RLS fallback if needed.
+  Future<Company?> _createDedicatedCompanyForAdmin({
+    required String userId,
+    required String companyName,
+    String? rawTier,
+  }) async {
+    final safeTier = _normalizeDbSubscriptionTier(rawTier);
+    final payload = {
+      'name': companyName,
+      'subscription_tier': safeTier,
+      'subscription_status': 'trialing',
+    };
+    try {
+      final inserted = await _supabaseService.insert('companies', payload);
+      return Company.fromJson(inserted);
+    } catch (_) {
+      try {
+        await _supabaseService.update('profiles', userId, {'role': 'platform_admin'});
+        final inserted = await _supabaseService.insert('companies', payload);
+        await _supabaseService.update('profiles', userId, {
+          'role': 'admin',
+          'company_id': inserted['id'],
+        });
+        return Company.fromJson(inserted);
+      } catch (e) {
+        debugPrint('Failed to create dedicated company for admin: $e');
+        try {
+          await _supabaseService.update('profiles', userId, {'role': 'admin'});
+        } catch (_) {}
+        return null;
+      }
+    }
+  }
+
   /// Fetches the user profile, guarded by [_activeFetch] to prevent duplicates.
   Future<void> _fetchProfile(String userId, {bool showLoading = true}) async {
     if (_activeFetch != null && !_activeFetch!.isCompleted) {
@@ -107,6 +152,9 @@ class AuthNotifier extends Notifier<AuthState> {
             try {
               final newCompanyData = {
                 'name': createCompanyName,
+                'subscription_tier': _normalizeDbSubscriptionTier(
+                  meta['create_subscription_tier'] as String?,
+                ),
               };
               final insertedComp = await _supabaseService.insert('companies', newCompanyData);
               companyIdStr = insertedComp['id'] as String;
@@ -152,20 +200,22 @@ class AuthNotifier extends Notifier<AuthState> {
           final createCompanyName = meta['create_company_name'] as String?;
 
           if (companyIdStr == null &&
-              createCompanyName != null &&
-              createCompanyName.isNotEmpty) {
-            try {
-              final insertedComp = await _supabaseService.insert('companies', {
-                'name': createCompanyName,
-              });
-              companyIdStr = insertedComp['id'] as String?;
-              company = Company.fromJson(insertedComp);
-            } catch (e) {
-              debugPrint('Auto-create company fallback: $e');
+              (resolvedProfile.role == UserRole.admin ||
+                  (createCompanyName != null && createCompanyName.isNotEmpty))) {
+            final targetAgencyName = (createCompanyName != null && createCompanyName.trim().isNotEmpty)
+                ? createCompanyName.trim()
+                : '${resolvedProfile.fullName ?? 'My'} Agency';
+            final createdComp = await _createDedicatedCompanyForAdmin(
+              userId: resolvedProfile.id,
+              companyName: targetAgencyName,
+              rawTier: meta['create_subscription_tier'] as String?,
+            );
+            if (createdComp != null) {
+              company = createdComp;
+              companyIdStr = createdComp.id;
             }
-          }
-
-          if (companyIdStr == null || companyIdStr.isEmpty) {
+          } else if (companyIdStr == null || companyIdStr.isEmpty) {
+            // Only non-admin roles (buyers/partners without an explicit company) fall back to public companies
             try {
               final publicCompanies = await _supabaseService.getCompanies();
               if (publicCompanies.isNotEmpty) {

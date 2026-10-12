@@ -45,7 +45,7 @@ class ScaleMatchState {
 }
 
 class ScaleMatchNotifier extends Notifier<ScaleMatchState> {
-  late final ScaleMatchService _service;
+  late ScaleMatchService _service;
 
   @override
   ScaleMatchState build() {

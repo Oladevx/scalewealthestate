@@ -29,7 +29,7 @@ class TaskState {
 }
 
 class TaskNotifier extends Notifier<TaskState> {
-  late final SupabaseService _supabaseService;
+  late SupabaseService _supabaseService;
   String? _loadedUserId;
   TaskState? _lastState;
 

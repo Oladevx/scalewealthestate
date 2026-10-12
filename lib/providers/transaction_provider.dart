@@ -38,7 +38,7 @@ class TransactionState {
 }
 
 class TransactionNotifier extends Notifier<TransactionState> {
-  late final SupabaseService _supabaseService;
+  late SupabaseService _supabaseService;
   String? _loadedCompanyId;
   TransactionState? _lastState;
 

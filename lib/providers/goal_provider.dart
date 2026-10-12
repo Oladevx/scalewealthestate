@@ -53,12 +53,34 @@ class GoalState {
 }
 
 class GoalNotifier extends Notifier<GoalState> {
-  late final SupabaseService _supabaseService;
+  late SupabaseService _supabaseService;
+  String? _loadedCompanyId;
+  GoalState? _lastState;
 
   @override
   GoalState build() {
     _supabaseService = ref.watch(supabaseServiceProvider);
-    return const GoalState();
+    final companyId = ref.watch(authProvider).profile?.companyId;
+    if (companyId == null) {
+      _loadedCompanyId = null;
+      _lastState = null;
+      return const GoalState();
+    }
+    if (_loadedCompanyId != companyId) {
+      _loadedCompanyId = companyId;
+      _lastState = null;
+      Future.microtask(() => fetchGoals());
+      return const GoalState(isLoading: true);
+    }
+    return _lastState ?? const GoalState();
+  }
+
+  @override
+  set state(GoalState value) {
+    _lastState = value;
+    try {
+      super.state = value;
+    } catch (_) {}
   }
 
   Future<void> fetchGoals() async {
