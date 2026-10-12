@@ -316,7 +316,9 @@ class AuthNotifier extends Notifier<AuthState> {
           'role': role.value,
           'company_id': ?companyId,
           'create_company_name': ?createCompanyName,
-          'create_subscription_tier': ?createSubscriptionTier,
+          'create_subscription_tier': createSubscriptionTier != null
+              ? _normalizeDbSubscriptionTier(createSubscriptionTier)
+              : null,
         },
       );
       if (response.user != null) {
