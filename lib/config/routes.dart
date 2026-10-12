@@ -151,7 +151,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final authState = ref.read(authProvider);
       final loggingIn = state.matchedLocation == '/login' ||
           state.matchedLocation == '/signup' ||
-          state.matchedLocation == '/onboarding';
+          state.matchedLocation == '/onboarding' ||
+          state.matchedLocation == '/forgot-password' ||
+          state.matchedLocation.startsWith('/register/');
       final isAuthLoading = state.matchedLocation == '/auth-loading';
 
       // ── Capture and persist affiliate attribution parameter (?ref=...) ──
@@ -167,7 +169,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ── While auth is loading on initial boot / login, show branded loading screen ──
       if (authState.isLoading && !authState.isAuthenticated) {
         // Don't redirect if already on the loading screen or on auth pages
-        return isAuthLoading ? null : '/auth-loading';
+        return (isAuthLoading || loggingIn) ? null : '/auth-loading';
       }
 
       // ── If loading just finished, redirect away from auth-loading ──
@@ -1118,7 +1120,7 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen> {
   void initState() {
     super.initState();
     // Safety auto-redirect fallback so user is NEVER stuck on loading screen
-    Future.delayed(const Duration(milliseconds: 2500), () {
+    Future.delayed(const Duration(milliseconds: 5000), () {
       if (mounted) {
         final authState = ref.read(authProvider);
         if (authState.isAuthenticated && authState.profile != null) {

@@ -144,14 +144,57 @@ class AuthNotifier extends Notifier<AuthState> {
       }
 
       if (profile != null) {
-        if (company == null && profile.companyId != null) {
+        var resolvedProfile = profile;
+        if (resolvedProfile.companyId == null) {
+          final currentUser = _client.auth.currentUser;
+          final meta = currentUser?.userMetadata ?? {};
+          var companyIdStr = meta['company_id'] as String?;
+          final createCompanyName = meta['create_company_name'] as String?;
+
+          if (companyIdStr == null &&
+              createCompanyName != null &&
+              createCompanyName.isNotEmpty) {
+            try {
+              final insertedComp = await _supabaseService.insert('companies', {
+                'name': createCompanyName,
+              });
+              companyIdStr = insertedComp['id'] as String?;
+              company = Company.fromJson(insertedComp);
+            } catch (e) {
+              debugPrint('Auto-create company fallback: $e');
+            }
+          }
+
+          if (companyIdStr == null || companyIdStr.isEmpty) {
+            try {
+              final publicCompanies = await _supabaseService.getCompanies();
+              if (publicCompanies.isNotEmpty) {
+                companyIdStr = publicCompanies.first.id;
+                company = publicCompanies.first;
+              }
+            } catch (_) {}
+          }
+
+          if (companyIdStr != null && companyIdStr.isNotEmpty) {
+            try {
+              await _supabaseService.update('profiles', resolvedProfile.id, {
+                'company_id': companyIdStr,
+              });
+              resolvedProfile = resolvedProfile.copyWith(companyId: companyIdStr);
+            } catch (e) {
+              debugPrint('Failed to link company_id to profile: $e');
+            }
+          }
+        }
+
+        if (company == null && resolvedProfile.companyId != null) {
           try {
-            company = await _supabaseService.getCompany(profile.companyId!);
+            company = await _supabaseService.getCompany(resolvedProfile.companyId!);
           } catch (_) {}
         }
 
         state = AuthState(
-          profile: profile,
+          profile: resolvedProfile,
           company: company,
           isAuthenticated: true,
           isLoading: false,
@@ -177,7 +220,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
   /// Logs in a user with email and password.
   Future<bool> login(String email, String password) async {
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
       final response = await _client.auth.signInWithPassword(
@@ -188,6 +231,10 @@ class AuthNotifier extends Notifier<AuthState> {
         await _fetchProfile(response.user!.id);
         return state.isAuthenticated;
       }
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Invalid email or password.',
+      );
       return false;
     } catch (e) {
       state = state.copyWith(
